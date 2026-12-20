@@ -1,0 +1,7 @@
+# Godot 4+ local cache
+.godot/
+*.tmp
+
+# Local verification screenshots and duplicate web-export copy
+verify/
+web-export/

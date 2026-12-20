@@ -1,0 +1,74 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/dialogue_box.gd" id="1_dlg"]
+
+[node name="DialogueBox" type="CanvasLayer"]
+layer = 20
+script = ExtResource("1_dlg")
+
+[node name="Root" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Card" type="PanelContainer" parent="Root"]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -470.0
+offset_top = -185.0
+offset_right = 470.0
+offset_bottom = -22.0
+grow_horizontal = 2
+grow_vertical = 0
+
+[node name="Margin" type="MarginContainer" parent="Root/Card"]
+layout_mode = 2
+theme_override_constants/margin_left = 22
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 22
+theme_override_constants/margin_bottom = 16
+
+[node name="VBox" type="VBoxContainer" parent="Root/Card/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Header" type="HBoxContainer" parent="Root/Card/Margin/VBox"]
+layout_mode = 2
+
+[node name="SpeakerBadge" type="PanelContainer" parent="Root/Card/Margin/VBox/Header"]
+layout_mode = 2
+
+[node name="SpeakerMargin" type="MarginContainer" parent="Root/Card/Margin/VBox/Header/SpeakerBadge"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 4
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 4
+
+[node name="SpeakerLabel" type="Label" parent="Root/Card/Margin/VBox/Header/SpeakerBadge/SpeakerMargin"]
+layout_mode = 2
+text = "Dr.Zone"
+
+[node name="BodyLabel" type="Label" parent="Root/Card/Margin/VBox"]
+custom_minimum_size = Vector2(880, 56)
+layout_mode = 2
+text = "Dialogtekst"
+autowrap_mode = 3
+
+[node name="ChoicesBox" type="VBoxContainer" parent="Root/Card/Margin/VBox"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="FooterHint" type="Label" parent="Root/Card/Margin/VBox"]
+layout_mode = 2
+text = "[E / Mellomrom / Enter] Videre"
+horizontal_alignment = 2

@@ -1,0 +1,129 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/main_3d.gd" id="1_m3d"]
+[ext_resource type="Script" path="res://scripts/seaside_world_3d.gd" id="2_w3d"]
+[ext_resource type="PackedScene" path="res://scenes/Player3D.tscn" id="3_p3d"]
+[ext_resource type="PackedScene" path="res://scenes/DialogueBox.tscn" id="4_dlg"]
+
+[node name="Main3D" type="Node3D"]
+script = ExtResource("1_m3d")
+
+[node name="SeasideWorld3D" type="Node3D" parent="."]
+script = ExtResource("2_w3d")
+
+[node name="Player3D" parent="." instance=ExtResource("3_p3d")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.8, 0, 1)
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.587785, 0.809017, 0, -0.809017, 0.587785, 0, 14.5, 10.6)
+projection = 1
+current = true
+size = 13.4
+
+[node name="Projectiles" type="Node3D" parent="."]
+
+[node name="Enemies" type="Node3D" parent="."]
+
+[node name="Effects" type="Node3D" parent="."]
+
+[node name="DialogueBox" parent="." instance=ExtResource("4_dlg")]
+
+[node name="HUD" type="CanvasLayer" parent="."]
+layer = 10
+
+[node name="LeftPanel" type="PanelContainer" parent="HUD"]
+offset_left = 18.0
+offset_top = 16.0
+offset_right = 376.0
+offset_bottom = 148.0
+
+[node name="Margin" type="MarginContainer" parent="HUD/LeftPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 10
+
+[node name="VBox" type="VBoxContainer" parent="HUD/LeftPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="TitleLabel" type="Label" parent="HUD/LeftPanel/Margin/VBox"]
+layout_mode = 2
+text = "Dr.Zone: Seaside · 3D Action"
+
+[node name="RoLabel" type="Label" parent="HUD/LeftPanel/Margin/VBox"]
+layout_mode = 2
+text = "Ro: ● ● ● ● ● (5/5)"
+
+[node name="DashLabel" type="Label" parent="HUD/LeftPanel/Margin/VBox"]
+layout_mode = 2
+text = "Dash: KLAR"
+
+[node name="TorusBar" type="ProgressBar" parent="HUD/LeftPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 14)
+layout_mode = 2
+max_value = 100.0
+show_percentage = false
+
+[node name="TorusLabel" type="Label" parent="HUD/LeftPanel/Margin/VBox"]
+layout_mode = 2
+text = "Torus-ladning: 0%"
+
+[node name="RightPanel" type="PanelContainer" parent="HUD"]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -278.0
+offset_top = 16.0
+offset_right = -18.0
+offset_bottom = 110.0
+grow_horizontal = 0
+
+[node name="Margin" type="MarginContainer" parent="HUD/RightPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 10
+
+[node name="VBox" type="VBoxContainer" parent="HUD/RightPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="WaveLabel" type="Label" parent="HUD/RightPanel/Margin/VBox"]
+layout_mode = 2
+text = "Bølge 1 / 3"
+
+[node name="EnemiesLabel" type="Label" parent="HUD/RightPanel/Margin/VBox"]
+layout_mode = 2
+text = "Støy-skygger igjen: 4"
+
+[node name="ScoreLabel" type="Label" parent="HUD/RightPanel/Margin/VBox"]
+layout_mode = 2
+text = "Klarnet: 0"
+
+[node name="BottomPanel" type="PanelContainer" parent="HUD"]
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -430.0
+offset_top = -54.0
+offset_right = 430.0
+offset_bottom = -16.0
+grow_horizontal = 2
+grow_vertical = 0
+
+[node name="Margin" type="MarginContainer" parent="HUD/BottomPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 7
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 7
+
+[node name="ControlsLabel" type="Label" parent="HUD/BottomPanel/Margin"]
+layout_mode = 2
+text = "WASD / Piler: Gå   •   Klikk / J: Resonans-puls   •   Mellomrom / Shift: Dash   •   Q / Høyreklikk: Torus"
+horizontal_alignment = 1

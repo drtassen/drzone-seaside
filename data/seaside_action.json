@@ -1,0 +1,75 @@
+{
+  "meta": {
+    "title": "Dr.Zone: Seaside",
+    "mode": "3D Top-Down Action",
+    "subtitle": "Geometrien i lyden"
+  },
+  "arena": {
+    "min_x": -11.5,
+    "max_x": 11.5,
+    "min_z": -5.2,
+    "max_z": 6.2
+  },
+  "player": {
+    "max_ro": 5,
+    "move_speed": 7.4,
+    "dash_speed": 19.5,
+    "dash_duration": 0.18,
+    "dash_cooldown": 0.72,
+    "attack_cooldown": 0.24,
+    "pulse_speed": 17.5,
+    "pulse_damage": 1,
+    "torus_charge_per_hit": 12,
+    "torus_charge_per_kill": 28,
+    "torus_radius": 9.5,
+    "torus_damage": 6
+  },
+  "waves": [
+    {
+      "wave": 1,
+      "title": "Bølge 1 — Første støy fra brenningene",
+      "enemy_count": 4,
+      "enemy_hp": 2,
+      "enemy_speed": 3.1,
+      "spawn_interval": 0.75
+    },
+    {
+      "wave": 2,
+      "title": "Bølge 2 — Dissonans langs promenaden",
+      "enemy_count": 6,
+      "enemy_hp": 3,
+      "enemy_speed": 3.6,
+      "spawn_interval": 0.65
+    },
+    {
+      "wave": 3,
+      "title": "Bølge 3 — Storm mot Tonesteinen",
+      "enemy_count": 8,
+      "enemy_hp": 3,
+      "enemy_speed": 4,
+      "spawn_interval": 0.55
+    }
+  ],
+  "callouts": {
+    "intro": {
+      "speaker": "Fyrvokteren",
+      "text": "Dr.Zone! Støy-skygger stiger opp fra brenningene langs Seaside. Send Resonans-puls (Klikk / J), dash unna (Mellomrom) og lad 12-toners Torus (Q)!"
+    },
+    "wave_2": {
+      "speaker": "Dr.Zone",
+      "text": "De samler seg langs promenaden. Hold roen — hver puls klarner lufta og lader Torus-ringen."
+    },
+    "wave_3": {
+      "speaker": "Dr.Zone",
+      "text": "Siste bølge mot Tonesteinen! Når polene møtes rundt D og Ab, lukker hele musikken seg i en torus."
+    },
+    "victory": {
+      "speaker": "Dr.Zone",
+      "text": "Stillheten er tilbake over Seaside. Ingen boks. Ingen dyrt utstyr. Geometrien bor i selve lyden."
+    },
+    "defeat": {
+      "speaker": "Fyrvokteren",
+      "text": "Pust rolig, Dr.Zone. Bølgene roer seg — trykk [R] for å prøve på nytt ved Seaside-promenaden."
+    }
+  }
+}
