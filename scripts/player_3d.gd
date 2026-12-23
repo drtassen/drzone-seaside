@@ -27,7 +27,10 @@ var input_locked: bool = false
 var aim_direction: Vector3 = Vector3(0.0, 0.0, 1.0)
 var _dash_dir: Vector3 = Vector3(0.0, 0.0, 1.0)
 
-@onready var visual: DrZone3DVisual = $DrZone3DVisual
+var speed_mult: float = 1.0
+var right_stick_deadzone: float = 0.35
+
+@onready var visual = $Visual
 
 
 func configure(cfg: Dictionary, arena_cfg: Dictionary) -> void:
@@ -67,6 +70,7 @@ func _physics_process(delta: float) -> void:
 	var move_dir := Vector3(input_xz.x, 0.0, input_xz.y)
 	if move_dir.length() > 0.05:
 		aim_direction = move_dir.normalized()
+	apply_stick_aim(Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)))
 
 	if Input.is_action_just_pressed("dash"):
 		try_dash(move_dir)
@@ -83,7 +87,7 @@ func _physics_process(delta: float) -> void:
 		if dash_timer <= 0.0:
 			is_dashing = false
 	else:
-		velocity = move_dir * move_speed
+		velocity = move_dir * move_speed * speed_mult
 
 	move_and_slide()
 
@@ -98,6 +102,14 @@ func _physics_process(delta: float) -> void:
 		visual.torus_ready = torus_charge >= 100.0
 		var target_yaw := atan2(aim_direction.x, aim_direction.z)
 		visual.rotation.y = lerp_angle(visual.rotation.y, target_yaw, minf(1.0, delta * 16.0))
+
+
+## Høyre styrespak på kontroller sikter uavhengig av gangretning.
+func apply_stick_aim(stick: Vector2) -> bool:
+	if stick.length() < right_stick_deadzone:
+		return false
+	aim_direction = Vector3(stick.x, 0.0, stick.y).normalized()
+	return true
 
 
 func set_aim_towards_world(world_point: Vector3) -> void:

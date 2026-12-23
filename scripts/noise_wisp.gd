@@ -14,6 +14,9 @@ var _lunge_dir: Vector3 = Vector3.ZERO
 var _knockback: Vector3 = Vector3.ZERO
 var _flash_timer: float = 0.0
 var _time: float = 0.0
+var max_hp: int = 2
+var slow_factor: float = 1.0
+var slow_timer: float = 0.0
 
 var _shards_pivot: Node3D
 var _core_mat: StandardMaterial3D
@@ -24,8 +27,9 @@ func _ready() -> void:
 	_build_visual()
 
 
-func configure(max_hp: int, speed: float, target: Node3D) -> void:
-	hp = max_hp
+func configure(hp_value: int, speed: float, target: Node3D) -> void:
+	hp = hp_value
+	max_hp = hp_value
 	move_speed = speed
 	target_node = target
 
@@ -94,6 +98,11 @@ func _build_visual() -> void:
 
 func _physics_process(delta: float) -> void:
 	_time += delta
+	if slow_timer > 0.0:
+		slow_timer -= delta
+		if slow_timer <= 0.0:
+			slow_factor = 1.0
+	var spd := move_speed * slow_factor
 	if _shards_pivot != null:
 		_shards_pivot.rotation.y += delta * (6.5 if state == State.TELEGRAPH else 2.8)
 		_shards_pivot.position.y = 0.78 + sin(_time * 4.5) * 0.08
@@ -119,7 +128,7 @@ func _physics_process(delta: float) -> void:
 					_lunge_dir = to_target.normalized() if dist > 0.05 else Vector3(0.0, 0.0, 1.0)
 					velocity = Vector3.ZERO
 				else:
-					velocity = to_target.normalized() * move_speed
+					velocity = to_target.normalized() * spd
 			State.TELEGRAPH:
 				_telegraph_ring.visible = true
 				_state_timer -= delta
@@ -130,12 +139,17 @@ func _physics_process(delta: float) -> void:
 			State.LUNGE:
 				_telegraph_ring.visible = false
 				_state_timer -= delta
-				velocity = _lunge_dir * (move_speed * 2.35)
+				velocity = _lunge_dir * (spd * 2.35)
 				if _state_timer <= 0.0:
 					state = State.CHASE
 
 	move_and_slide()
 	global_position.y = 0.25 if global_position.z < -1.2 else 0.0
+
+
+func apply_slow(factor: float, duration: float) -> void:
+	slow_factor = minf(slow_factor, factor)
+	slow_timer = maxf(slow_timer, duration)
 
 
 func take_hit(damage: int, knockback_vec: Vector3) -> bool:

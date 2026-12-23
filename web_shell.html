@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="no">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+		<title>$GODOT_PROJECT_NAME</title>
+		<style>
+html, body, #canvas {
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+body {
+	color: #e6f4ff;
+	background-color: #0d1424;
+	overflow: hidden;
+	touch-action: none;
+	font-family: 'Segoe UI', system-ui, -apple-system, 'Noto Sans', Arial, sans-serif;
+}
+
+#canvas {
+	display: block;
+}
+
+#canvas:focus {
+	outline: none;
+}
+
+#status {
+	position: absolute;
+	inset: 0;
+	background: radial-gradient(ellipse at 50% 44%, #152540 0%, $GODOT_SPLASH_COLOR 68%, #090e1a 100%);
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	align-items: center;
+	visibility: hidden;
+	transition: opacity 0.35s ease;
+	z-index: 10;
+}
+
+#status.fade-out {
+	opacity: 0;
+	pointer-events: none;
+}
+
+.seaside-stage {
+	position: relative;
+	width: min(92vw, 960px);
+	aspect-ratio: 16 / 9;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+#status-splash {
+	width: 100%;
+	height: 100%;
+	object-fit: contain;
+	display: block;
+	user-select: none;
+	-webkit-user-drag: none;
+}
+
+#status-splash.show-image--false {
+	display: none;
+}
+
+#status-splash.use-filter--false {
+	image-rendering: pixelated;
+}
+
+#wave-progress-wrap {
+	position: absolute;
+	left: 50%;
+	top: 58.2%;
+	transform: translate(-50%, -50%);
+	width: 64.5%;
+	height: 44px;
+	display: none;
+	pointer-events: none;
+}
+
+#wave-progress-svg {
+	width: 100%;
+	height: 100%;
+	overflow: visible;
+}
+
+.wave-track {
+	fill: none;
+	stroke: rgba(34, 82, 114, 0.55);
+	stroke-width: 3.2;
+	stroke-linecap: round;
+}
+
+.wave-deep {
+	fill: none;
+	stroke: rgba(28, 115, 173, 0.78);
+	stroke-width: 5.5;
+	stroke-linecap: round;
+	animation: seasideWaveDrift 2.6s linear infinite;
+}
+
+.wave-main {
+	fill: none;
+	stroke: #3ce8f5;
+	stroke-width: 4.5;
+	stroke-linecap: round;
+	filter: url(#seasideGlow);
+	animation: seasideWaveDrift 1.75s linear infinite;
+}
+
+.wave-gold {
+	fill: none;
+	stroke: rgba(246, 184, 90, 0.85);
+	stroke-width: 2.2;
+	stroke-linecap: round;
+	animation: seasideWaveDriftFast 1.35s linear infinite;
+}
+
+#wave-progress-wrap.indeterminate #wave-clip-rect {
+	animation: seasideIndeterminate 1.8s ease-in-out infinite;
+}
+
+#wave-tip {
+	transition: cx 0.14s ease-out, opacity 0.2s ease;
+	animation: seasideTipPulse 1.1s ease-in-out infinite;
+}
+
+@keyframes seasideWaveDrift {
+	from { transform: translateX(0); }
+	to { transform: translateX(-160px); }
+}
+
+@keyframes seasideWaveDriftFast {
+	from { transform: translateX(0); }
+	to { transform: translateX(-120px); }
+}
+
+@keyframes seasideIndeterminate {
+	0% { x: 0px; width: 170px; }
+	50% { x: 430px; width: 210px; }
+	100% { x: 0px; width: 170px; }
+}
+
+@keyframes seasideTipPulse {
+	0%, 100% { opacity: 0.75; }
+	50% { opacity: 1; }
+}
+
+#status-label {
+	position: absolute;
+	left: 50%;
+	top: 82%;
+	transform: translateX(-50%);
+	font-size: clamp(13px, 1.5vw, 17px);
+	letter-spacing: 0.04em;
+	color: rgba(178, 224, 246, 0.9);
+	text-shadow: 0 1px 8px rgba(10, 18, 34, 0.9);
+	white-space: nowrap;
+	display: none;
+}
+
+#status-notice {
+	display: none;
+	background-color: #462332;
+	border-radius: 0.6rem;
+	border: 1px solid #a84862;
+	color: #f4e6ec;
+	line-height: 1.4;
+	margin: 1rem 2rem;
+	max-width: 620px;
+	overflow: hidden;
+	padding: 1rem 1.25rem;
+	text-align: center;
+	z-index: 20;
+}
+		</style>
+		$GODOT_HEAD_INCLUDE
+	</head>
+	<body>
+		<canvas id="canvas">
+			Nettleseren din støtter ikke HTML5 canvas.
+		</canvas>
+
+		<noscript>
+			Nettleseren din støtter ikke JavaScript.
+		</noscript>
+
+		<div id="status">
+			<div class="seaside-stage">
+				<img id="status-splash" class="$GODOT_SPLASH_CLASSES" src="$GODOT_SPLASH" alt="Dr.Zone: Seaside">
+				<div id="wave-progress-wrap" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Laster Seaside">
+					<svg id="wave-progress-svg" viewBox="0 0 640 44" preserveAspectRatio="none">
+						<defs>
+							<filter id="seasideGlow" x="-10%" y="-60%" width="120%" height="220%">
+								<feGaussianBlur stdDeviation="3.2" result="blur" />
+								<feMerge>
+									<feMergeNode in="blur" />
+									<feMergeNode in="SourceGraphic" />
+								</feMerge>
+							</filter>
+							<clipPath id="waveClip">
+								<rect id="wave-clip-rect" x="0" y="0" width="0" height="44" />
+							</clipPath>
+						</defs>
+						<!-- Subtle ocean horizon track -->
+						<path class="wave-track" d="M 0 22 Q 40 16, 80 22 T 160 22 T 240 22 T 320 22 T 400 22 T 480 22 T 560 22 T 640 22" />
+						<!-- Clipped multi-layer animated waves -->
+						<g clip-path="url(#waveClip)">
+							<path class="wave-deep" d="M 0 25 Q 40 16, 80 25 T 160 25 T 240 25 T 320 25 T 400 25 T 480 25 T 560 25 T 640 25 T 720 25 T 800 25" />
+							<path class="wave-main" d="M 0 22 Q 40 12, 80 22 T 160 22 T 240 22 T 320 22 T 400 22 T 480 22 T 560 22 T 640 22 T 720 22 T 800 22" />
+							<path class="wave-gold" d="M 0 19 Q 30 13, 60 19 T 120 19 T 180 19 T 240 19 T 300 19 T 360 19 T 420 19 T 480 19 T 540 19 T 600 19 T 660 19 T 720 19 T 780 19" />
+						</g>
+						<!-- Glowing wave crest tip -->
+						<circle id="wave-tip" cx="0" cy="22" r="5" fill="#f6dc94" opacity="0" />
+					</svg>
+				</div>
+				<div id="status-label">Laster Seaside… 0 %</div>
+			</div>
+			<div id="status-notice"></div>
+		</div>
+
+		<script src="$GODOT_URL"></script>
+		<script>
+const GODOT_CONFIG = $GODOT_CONFIG;
+const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
+const engine = new Engine(GODOT_CONFIG);
+
+(function () {
+	const statusOverlay = document.getElementById('status');
+	const waveWrap = document.getElementById('wave-progress-wrap');
+	const waveClipRect = document.getElementById('wave-clip-rect');
+	const waveTip = document.getElementById('wave-tip');
+	const statusLabel = document.getElementById('status-label');
+	const statusNotice = document.getElementById('status-notice');
+
+	let initializing = true;
+	let statusMode = '';
+
+	function setWaveProgress(ratio) {
+		if (ratio === null || isNaN(ratio)) {
+			waveWrap.classList.add('indeterminate');
+			waveTip.setAttribute('opacity', '0');
+			statusLabel.textContent = 'Laster Seaside…';
+			return;
+		}
+		const clamped = Math.max(0, Math.min(1, ratio));
+		const width = Math.round(clamped * 640);
+		const pct = Math.round(clamped * 100);
+		waveWrap.classList.remove('indeterminate');
+		waveClipRect.setAttribute('x', '0');
+		waveClipRect.setAttribute('width', String(width));
+		waveTip.setAttribute('cx', String(Math.max(4, Math.min(636, width))));
+		waveTip.setAttribute('opacity', clamped > 0.02 ? '0.95' : '0');
+		waveWrap.setAttribute('aria-valuenow', String(pct));
+		statusLabel.textContent = pct >= 100 ? 'Starter Dr.Zone: Seaside…' : ('Laster Seaside… ' + pct + ' %');
+	}
+
+	function setStatusMode(mode) {
+		if (statusMode === mode || !initializing) {
+			return;
+		}
+		if (mode === 'hidden') {
+			statusOverlay.classList.add('fade-out');
+			initializing = false;
+			setTimeout(() => {
+				if (statusOverlay.parentNode) {
+					statusOverlay.remove();
+				}
+			}, 360);
+			return;
+		}
+		statusOverlay.style.visibility = 'visible';
+		waveWrap.style.display = mode === 'progress' ? 'block' : 'none';
+		statusLabel.style.display = mode === 'progress' ? 'block' : 'none';
+		statusNotice.style.display = mode === 'notice' ? 'block' : 'none';
+		statusMode = mode;
+	}
+
+	function setStatusNotice(text) {
+		while (statusNotice.lastChild) {
+			statusNotice.removeChild(statusNotice.lastChild);
+		}
+		const lines = text.split('\n');
+		lines.forEach((line) => {
+			statusNotice.appendChild(document.createTextNode(line));
+			statusNotice.appendChild(document.createElement('br'));
+		});
+	}
+
+	function displayFailureNotice(err) {
+		console.error(err);
+		if (err instanceof Error) {
+			setStatusNotice(err.message);
+		} else if (typeof err === 'string') {
+			setStatusNotice(err);
+		} else {
+			setStatusNotice('An unknown error occurred.');
+		}
+		setStatusMode('notice');
+		initializing = false;
+	}
+
+	// Visual verification hook: ?preview_loader=1 holds the wave loader at 65%
+	const params = new URLSearchParams(window.location.search);
+	if (params.get('preview_loader') === '1') {
+		setStatusMode('progress');
+		setWaveProgress(0.65);
+		return;
+	}
+
+	const missing = Engine.getMissingFeatures({
+		threads: GODOT_THREADS_ENABLED,
+	});
+
+	if (missing.length !== 0) {
+		if (GODOT_CONFIG['serviceWorker'] && GODOT_CONFIG['ensureCrossOriginIsolationHeaders'] && 'serviceWorker' in navigator) {
+			let serviceWorkerRegistrationPromise;
+			try {
+				serviceWorkerRegistrationPromise = navigator.serviceWorker.getRegistration();
+			} catch (err) {
+				serviceWorkerRegistrationPromise = Promise.reject(new Error('Service worker registration failed.'));
+			}
+			Promise.race([
+				serviceWorkerRegistrationPromise.then((registration) => {
+					if (registration != null) {
+						return Promise.reject(new Error('Service worker already exists.'));
+					}
+					return registration;
+				}).then(() => engine.installServiceWorker()),
+				new Promise((resolve) => {
+					setTimeout(() => resolve(), 2000);
+				}),
+			]).then(() => {
+				window.location.reload();
+			}).catch((err) => {
+				console.error('Error while registering service worker:', err);
+			});
+		} else {
+			const missingMsg = 'Error\nThe following features required to run Godot projects on the Web are missing:\n';
+			displayFailureNotice(missingMsg + missing.join('\n'));
+		}
+	} else {
+		setStatusMode('progress');
+		setWaveProgress(0.08);
+		engine.startGame({
+			'onProgress': function (current, total) {
+				if (current > 0 && total > 0) {
+					setWaveProgress(current / total);
+				} else {
+					setWaveProgress(null);
+				}
+			},
+		}).then(() => {
+			setWaveProgress(1.0);
+			setStatusMode('hidden');
+		}, displayFailureNotice);
+	}
+}());
+		</script>
+	</body>
+</html>

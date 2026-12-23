@@ -7,6 +7,18 @@ var _stone_light: OmniLight3D
 var _stone_ring_mat: StandardMaterial3D
 var _golden_ring: MeshInstance3D
 var _resonance_level: float = 0.0
+var _env: Environment
+var _sun: DirectionalLight3D
+var _sun_orb: MeshInstance3D
+var _sun_orb_mat: StandardMaterial3D
+var _ocean_mat: StandardMaterial3D
+var _deck_mat: StandardMaterial3D
+var _beach_mat: StandardMaterial3D
+var _zone_props: Node3D
+var day_cfg: Dictionary = {}
+var day_progress: float = 0.0
+var zone_id: String = ""
+var vendor_visual: DrZone3DVisual
 
 
 func _ready() -> void:
@@ -38,6 +50,7 @@ func _build_environment() -> void:
 	env.ambient_light_color = Color("#3b4973")
 	env.ambient_light_energy = 0.45
 
+	_env = env
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -50,6 +63,7 @@ func _build_environment() -> void:
 	sun.shadow_enabled = true
 	sun.shadow_opacity = 0.55
 	add_child(sun)
+	_sun = sun
 
 	# Soft cool twilight fill light from the ocean side
 	var fill := DirectionalLight3D.new()
@@ -65,7 +79,8 @@ func _build_arena_geometry() -> void:
 	var om := BoxMesh.new()
 	om.size = Vector3(56.0, 0.4, 24.0)
 	ocean.mesh = om
-	ocean.material_override = _make_mat(Color("#244472"), 0.35)
+	_ocean_mat = _make_mat(Color("#244472"), 0.35)
+	ocean.material_override = _ocean_mat
 	ocean.position = Vector3(0.0, -0.35, -16.8)
 	add_child(ocean)
 
@@ -89,6 +104,8 @@ func _build_arena_geometry() -> void:
 	var sun_mat := _make_mat(Color("#f4bc58"), 0.2, Color("#f7be59"), 2.0)
 	sun_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	sunset.material_override = sun_mat
+	_sun_orb = sunset
+	_sun_orb_mat = sun_mat
 	sunset.position = Vector3(9.5, 0.4, -18.5)
 	add_child(sunset)
 
@@ -97,7 +114,8 @@ func _build_arena_geometry() -> void:
 	var dm := BoxMesh.new()
 	dm.size = Vector3(26.5, 0.32, 4.4)
 	deck.mesh = dm
-	deck.material_override = _make_mat(Color("#8c765c"), 0.88)
+	_deck_mat = _make_mat(Color("#8c765c"), 0.88)
+	deck.material_override = _deck_mat
 	deck.position = Vector3(0.0, 0.09, -3.35)
 	add_child(deck)
 
@@ -137,7 +155,8 @@ func _build_arena_geometry() -> void:
 	var bm := BoxMesh.new()
 	bm.size = Vector3(34.0, 0.4, 14.0)
 	beach.mesh = bm
-	beach.material_override = _make_mat(Color("#8f7758"), 0.95)
+	_beach_mat = _make_mat(Color("#8f7758"), 0.95)
+	beach.material_override = _beach_mat
 	beach.position = Vector3(0.0, -0.20, 4.8)
 	add_child(beach)
 
@@ -299,3 +318,190 @@ func _process(delta: float) -> void:
 		var pulse := 1.2 + _resonance_level * 1.4 + sin(_time * 3.0) * 0.25
 		_stone_light.light_energy = pulse
 		_stone_ring_mat.emission_energy_multiplier = 1.6 + _resonance_level * 2.0
+
+
+# ---------- v2: Soloppgang → Solnedgang ----------
+func _day_key(p: float) -> Dictionary:
+	var a: Dictionary = day_cfg.get("sunrise", {})
+	var b: Dictionary = day_cfg.get("noon", {})
+	var t := p * 2.0
+	if p > 0.5:
+		a = day_cfg.get("noon", {})
+		b = day_cfg.get("sunset", {})
+		t = (p - 0.5) * 2.0
+	var out := {}
+	for k in ["sky", "ambient", "sun"]:
+		out[k] = Color(String(a.get(k, "#ffffff"))).lerp(Color(String(b.get(k, "#ffffff"))), t)
+	out["energy"] = lerpf(float(a.get("energy", 1.0)), float(b.get("energy", 1.0)), t)
+	out["elevation"] = lerpf(float(a.get("elevation", 10.0)), float(b.get("elevation", 10.0)), sin(t * PI * 0.5) if p <= 0.5 else 1.0 - cos(t * PI * 0.5))
+	return out
+
+
+func set_day_progress(p: float) -> void:
+	day_progress = clampf(p, 0.0, 1.0)
+	if day_cfg.is_empty() or _env == null:
+		return
+	var k := _day_key(day_progress)
+	_env.background_color = k["sky"]
+	_env.ambient_light_color = k["ambient"]
+	_sun.light_color = k["sun"]
+	_sun.light_energy = k["energy"]
+	_sun.rotation_degrees = Vector3(-maxf(6.0, k["elevation"]), lerpf(-70.0, 70.0, day_progress), 0.0)
+	_sun_orb.position = Vector3(lerpf(-13.0, 13.0, day_progress), -1.2 + float(k["elevation"]) / 72.0 * 6.0, -18.5)
+	_sun_orb_mat.albedo_color = k["sun"]
+	_sun_orb_mat.emission = k["sun"]
+
+
+func get_sun_elevation() -> float:
+	return -_sun.rotation_degrees.x
+
+
+func get_sky_color() -> Color:
+	return _env.background_color
+
+
+# ---------- v2: Kystsoner ----------
+func apply_zone(zone: Dictionary) -> void:
+	zone_id = String(zone.get("id", "havn"))
+	_beach_mat.albedo_color = Color(String(zone.get("ground", "#8f7758")))
+	_deck_mat.albedo_color = Color(String(zone.get("deck", "#8c765c")))
+	_ocean_mat.albedo_color = Color(String(zone.get("ocean", "#244472")))
+	if _zone_props != null:
+		_zone_props.free()
+	_zone_props = Node3D.new()
+	_zone_props.name = "ZoneProps_" + zone_id
+	add_child(_zone_props)
+	var accent := Color(String(zone.get("accent", "#c98a4a")))
+	match zone_id:
+		"havn":
+			for p in [Vector3(10.2, 0.45, 5.6), Vector3(11.1, 0.45, 4.6), Vector3(10.6, 1.25, 5.1), Vector3(-6.6, 0.45, 6.3)]:
+				_prop_box(p, Vector3(0.9, 0.9, 0.9), accent)
+			for bx in [-10.0, -6.0, 6.0, 10.0]:
+				_prop_cyl(Vector3(bx, 0.6, -5.0), 0.16, 0.7, Color("#2b2b30"))
+			_prop_box(Vector3(-2.0, -0.05, -8.0), Vector3(3.2, 0.5, 1.2), Color("#a35a3a"))
+		"fjell":
+			_prop_box(Vector3(-13.5, 2.0, -1.0), Vector3(3.0, 4.6, 14.0), Color("#5d5f66"))
+			_prop_box(Vector3(13.5, 2.6, -1.0), Vector3(3.0, 5.8, 14.0), Color("#555761"))
+			for p in [Vector3(-10.6, 0.4, 6.2), Vector3(10.4, 0.5, 6.0), Vector3(6.0, 0.35, 6.6), Vector3(-5.5, 0.3, 6.8)]:
+				_prop_rock(p, 0.85, accent)
+		"vik":
+			_prop_rock(Vector3(-12.0, 0.4, -1.5), 1.6, Color("#7a7468"))
+			_prop_rock(Vector3(12.0, 0.4, -1.5), 1.6, Color("#7a7468"))
+			_prop_cyl(Vector3(9.8, 1.2, 5.6), 0.06, 2.4, Color("#e8e0d0"))
+			var shade := _prop_cyl(Vector3(9.8, 2.4, 5.6), 1.1, 0.12, Color("#d9483b"))
+			shade.scale = Vector3(1.0, 1.0, 1.0)
+			for p in [Vector3(-6.0, 0.05, 6.5), Vector3(4.2, 0.05, 6.9)]:
+				_prop_box(p, Vector3(0.25, 0.08, 0.25), accent, 1.2)
+		"kanal":
+			_prop_box(Vector3(0.0, 0.05, 7.4), Vector3(26.0, 0.3, 1.2), Color("#8a8890"))
+			for lx in [-9.0, -3.0, 3.0, 9.0]:
+				_prop_cyl(Vector3(lx, 0.95, 6.6), 0.07, 1.9, Color("#2b2b30"))
+				_prop_box(Vector3(lx, 2.0, 6.6), Vector3(0.3, 0.36, 0.3), accent, 2.4)
+				var l := OmniLight3D.new()
+				l.light_color = accent
+				l.light_energy = 1.2
+				l.omni_range = 5.0
+				l.position = Vector3(lx, 2.1, 6.6)
+				_zone_props.add_child(l)
+
+
+func _prop_box(p: Vector3, size_v: Vector3, col: Color, glow: float = 0.0) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var m := BoxMesh.new()
+	m.size = size_v
+	mi.mesh = m
+	mi.material_override = _make_mat(col, 0.85, col, glow)
+	mi.position = p
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	_zone_props.add_child(mi)
+	return mi
+
+
+func _prop_cyl(p: Vector3, radius: float, height: float, col: Color) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var m := CylinderMesh.new()
+	m.top_radius = radius
+	m.bottom_radius = radius
+	m.height = height
+	mi.mesh = m
+	mi.material_override = _make_mat(col, 0.8)
+	mi.position = p
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	_zone_props.add_child(mi)
+	return mi
+
+
+func _prop_rock(p: Vector3, radius: float, col: Color) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var m := SphereMesh.new()
+	m.radius = radius
+	m.height = radius * 1.4
+	mi.mesh = m
+	mi.material_override = _make_mat(col, 0.95)
+	mi.position = p
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	_zone_props.add_child(mi)
+	return mi
+
+
+# ---------- v2: Dr.Zone hovedselger-bod ----------
+func build_vendor_stall(pos: Vector3, title: String) -> DrZone3DVisual:
+	var root := Node3D.new()
+	root.name = "VendorStall"
+	root.position = pos
+	add_child(root)
+	var wood := _make_mat(Color("#6e4c2e"), 0.85)
+	var counter := MeshInstance3D.new()
+	var cm := BoxMesh.new()
+	cm.size = Vector3(1.4, 0.8, 0.7)
+	counter.mesh = cm
+	counter.material_override = wood
+	counter.position = Vector3(1.25, 0.4, -0.2)
+	counter.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	root.add_child(counter)
+	for c in [Vector3(1.0, 0.92, -0.2), Vector3(1.5, 0.92, -0.1)]:
+		var jar := MeshInstance3D.new()
+		var jm := SphereMesh.new()
+		jm.radius = 0.12
+		jm.height = 0.24
+		jar.mesh = jm
+		jar.material_override = _make_mat(Color("#ffd970"), 0.3, Color("#ffd970"), 1.6)
+		jar.position = c
+		root.add_child(jar)
+	for px in [-0.7, 2.0]:
+		var post := MeshInstance3D.new()
+		var pm := BoxMesh.new()
+		pm.size = Vector3(0.14, 2.4, 0.14)
+		post.mesh = pm
+		post.material_override = wood
+		post.position = Vector3(px, 1.2, -1.0)
+		root.add_child(post)
+	for i in range(5):
+		var stripe := MeshInstance3D.new()
+		var sm := BoxMesh.new()
+		sm.size = Vector3(0.56, 0.08, 1.0)
+		stripe.mesh = sm
+		stripe.material_override = _make_mat(Color("#f4eee2") if i % 2 == 0 else Color("#2f8f86"), 0.8)
+		stripe.position = Vector3(-0.85 + 0.56 * i + 0.28, 2.45, -1.2)
+		stripe.rotation_degrees.x = 18.0
+		root.add_child(stripe)
+	var stall_sign := Label3D.new()
+	stall_sign.text = title
+	stall_sign.font_size = 44
+	stall_sign.modulate = Color("#ffd970")
+	stall_sign.outline_size = 8
+	stall_sign.outline_modulate = Color("#1c1410")
+	stall_sign.position = Vector3(0.65, 2.85, -1.2)
+	stall_sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	root.add_child(stall_sign)
+	var lamp := OmniLight3D.new()
+	lamp.light_color = Color("#ffd06b")
+	lamp.light_energy = 1.4
+	lamp.omni_range = 5.0
+	lamp.position = Vector3(0.6, 2.0, 0.2)
+	root.add_child(lamp)
+	vendor_visual = DrZone3DVisual.new()
+	vendor_visual.name = "DrZoneVendor"
+	vendor_visual.rotation.y = 0.35
+	root.add_child(vendor_visual)
+	return vendor_visual

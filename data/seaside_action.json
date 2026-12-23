@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Dr.Zone: Seaside",
-    "mode": "3D Top-Down Action",
+    "mode": "3D Top-Down Action v2",
     "subtitle": "Geometrien i lyden"
   },
   "arena": {
@@ -52,12 +52,12 @@
   ],
   "callouts": {
     "intro": {
-      "speaker": "Fyrvokteren",
-      "text": "Dr.Zone! Støy-skygger stiger opp fra brenningene langs Seaside. Send Resonans-puls (Klikk / J), dash unna (Mellomrom) og lad 12-toners Torus (Q)!"
+      "speaker": "Dr.Zone",
+      "text": "Velkommen til Seaside, utforsker! Støy-skygger stiger fra brenningene. Besøk boden min (E / Butikk) for våpen og oppgraderinger — og se sola gå fra soloppgang til solnedgang mens du klarner sonen."
     },
     "wave_2": {
       "speaker": "Dr.Zone",
-      "text": "De samler seg langs promenaden. Hold roen — hver puls klarner lufta og lader Torus-ringen."
+      "text": "De samler seg langs bryggekanten. Hold roen — hver treff lader Torus-ringen."
     },
     "wave_3": {
       "speaker": "Dr.Zone",
@@ -65,11 +65,234 @@
     },
     "victory": {
       "speaker": "Dr.Zone",
-      "text": "Stillheten er tilbake over Seaside. Ingen boks. Ingen dyrt utstyr. Geometrien bor i selve lyden."
+      "text": "Sola går ned over Seaside. Sonen er klarnet! Bytt sone hos meg i boden når du er klar."
     },
     "defeat": {
-      "speaker": "Fyrvokteren",
-      "text": "Pust rolig, Dr.Zone. Bølgene roer seg — trykk [R] for å prøve på nytt ved Seaside-promenaden."
+      "speaker": "Dr.Zone",
+      "text": "Pust rolig, utforsker. Bølgene roer seg — trykk [R] for å prøve på nytt."
     }
+  },
+  "leveling": {
+    "xp_base": 20,
+    "xp_growth": 1.45,
+    "xp_per_kill": 6,
+    "xp_per_quest": 30,
+    "max_level": 30,
+    "enemy_hp_per_level": 0.35,
+    "enemy_speed_per_level": 0.04,
+    "enemy_speed_cap": 1.6,
+    "reward_per_level": 0.25,
+    "kystglod_per_kill": 3
+  },
+  "idle": {
+    "base_rate_per_sec": 0.5,
+    "rate_per_upgrade": 0.5,
+    "offline_factor": 0.5,
+    "offline_cap_hours": 8,
+    "save_path": "user://seaside_save.json"
+  },
+  "upgrades": [
+    {
+      "id": "skade",
+      "name": "Skade",
+      "desc": "+1 skade på alle våpen",
+      "base_cost": 20,
+      "cost_growth": 1.6
+    },
+    {
+      "id": "maks_ro",
+      "name": "Maks Ro",
+      "desc": "+1 maks Ro",
+      "base_cost": 25,
+      "cost_growth": 1.7
+    },
+    {
+      "id": "idle",
+      "name": "Idle-inntekt",
+      "desc": "+0,5 Kystglød/sek",
+      "base_cost": 15,
+      "cost_growth": 1.5
+    }
+  ],
+  "weapons": [
+    {
+      "id": "magi",
+      "name": "Magi",
+      "desc": "Cyan resonans-kule med sprut",
+      "kind": "projectile",
+      "damage": 1,
+      "cooldown": 0.42,
+      "speed": 13,
+      "range": 1,
+      "hit_radius": 0.9,
+      "splash_radius": 2.4,
+      "color": "#3ce8f5"
+    },
+    {
+      "id": "skytevåpen",
+      "name": "Skytevåpen",
+      "desc": "Raske gylne kystbolter",
+      "kind": "projectile",
+      "damage": 1,
+      "cooldown": 0.13,
+      "speed": 26,
+      "range": 1,
+      "hit_radius": 0.75,
+      "splash_radius": 0,
+      "color": "#ffd25a"
+    },
+    {
+      "id": "fektevåpen",
+      "name": "Fektevåpen",
+      "desc": "Bred sigd-hogg på nært hold",
+      "kind": "slash",
+      "damage": 3,
+      "cooldown": 0.38,
+      "radius": 2.6,
+      "arc_degrees": 150,
+      "color": "#f6eedb"
+    },
+    {
+      "id": "pet_master",
+      "name": "Pet Master",
+      "desc": "Kyst-følgesvenn skyter gnister",
+      "kind": "pet",
+      "damage": 1,
+      "cooldown": 0.5,
+      "speed": 15,
+      "range": 0.8,
+      "hit_radius": 0.8,
+      "splash_radius": 0,
+      "pet_fire_interval": 0.6,
+      "pet_range": 8,
+      "color": "#7ef29d"
+    },
+    {
+      "id": "orbok",
+      "name": "Orbok",
+      "desc": "Bok som gir buffs og tilkaller Resonans-sirkel",
+      "kind": "book",
+      "damage": 1,
+      "cooldown": 5,
+      "buff_duration": 4.5,
+      "buff_damage_mult": 1.5,
+      "buff_speed_mult": 1.3,
+      "buff_regen_ro": 1,
+      "sigil_duration": 4,
+      "sigil_radius": 3.2,
+      "sigil_tick": 0.5,
+      "sigil_damage": 1,
+      "slow_factor": 0.45,
+      "slow_duration": 0.8,
+      "color": "#ffd25a"
+    }
+  ],
+  "zones": [
+    {
+      "id": "havn",
+      "name": "Havn",
+      "desc": "Havnebrygge med kasser",
+      "ground": "#8f7758",
+      "deck": "#8c765c",
+      "ocean": "#244472",
+      "accent": "#c98a4a",
+      "difficulty": 1
+    },
+    {
+      "id": "fjell",
+      "name": "Fjell",
+      "desc": "Kystfjell, klipper og steinblokker",
+      "ground": "#6f7066",
+      "deck": "#776a5a",
+      "ocean": "#1f3d60",
+      "accent": "#9aa3ad",
+      "difficulty": 1.15
+    },
+    {
+      "id": "vik",
+      "name": "Vik",
+      "desc": "Lun vik med gyllen sand",
+      "ground": "#c9a466",
+      "deck": "#9a8263",
+      "ocean": "#2a5a80",
+      "accent": "#f4c445",
+      "difficulty": 1.05
+    },
+    {
+      "id": "kanal",
+      "name": "Kanal",
+      "desc": "Steinkai og lykter langs kanalen",
+      "ground": "#6c6a70",
+      "deck": "#5f5a58",
+      "ocean": "#1e4660",
+      "accent": "#ffcf56",
+      "difficulty": 1.25
+    }
+  ],
+  "day_cycle": {
+    "sunrise": {
+      "sky": "#e98a6a",
+      "ambient": "#7a5a6a",
+      "sun": "#ffb27a",
+      "energy": 0.75,
+      "elevation": 8
+    },
+    "noon": {
+      "sky": "#7fb4e0",
+      "ambient": "#9fb6d0",
+      "sun": "#fff4dc",
+      "energy": 1.15,
+      "elevation": 72
+    },
+    "sunset": {
+      "sky": "#2a1f45",
+      "ambient": "#3a2c52",
+      "sun": "#ff6a2c",
+      "energy": 0.5,
+      "elevation": 6
+    }
+  },
+  "quests": [
+    {
+      "id": "stripe_08",
+      "strip": "Stripe 08",
+      "title": "Geometrien i lyden",
+      "desc": "Utløs 12-toners Torus",
+      "objective": "torus",
+      "target": 1,
+      "reward_xp": 30,
+      "reward_kystglod": 25
+    },
+    {
+      "id": "stripe_01",
+      "strip": "Stripe 01",
+      "title": "Ro i egen drakt",
+      "desc": "Kjøp en oppgradering hos Dr.Zone",
+      "objective": "upgrade",
+      "target": 1,
+      "reward_xp": 30,
+      "reward_kystglod": 20
+    },
+    {
+      "id": "stripe_07",
+      "strip": "Stripe 07",
+      "title": "Rask info",
+      "desc": "Klarne Støy-skygger med 2 våpenklasser",
+      "objective": "weapon_variety",
+      "target": 2,
+      "reward_xp": 40,
+      "reward_kystglod": 30
+    }
+  ],
+  "vendor": {
+    "name": "Dr.Zone",
+    "title": "Dr.Zone — Hovedselger",
+    "position": [
+      -9.6,
+      0.0,
+      0.6
+    ],
+    "interact_radius": 2.6,
+    "greeting": "Velkommen til boden min. Velg våpenklasse, kjøp oppgraderinger eller hent Kystglød."
   }
 }

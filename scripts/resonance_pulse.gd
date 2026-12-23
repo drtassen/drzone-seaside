@@ -7,6 +7,10 @@ var direction: Vector3 = Vector3(0.0, 0.0, 1.0)
 var speed: float = 17.5
 var damage: int = 1
 var lifetime: float = 1.15
+var color: Color = Color("#3ce8f5")
+var hit_radius: float = 1.05
+var splash_radius: float = 0.0
+var swept_from: Vector3 = Vector3.INF
 var _age: float = 0.0
 var _hit_ids: Dictionary = {}
 
@@ -29,9 +33,9 @@ func _build_visual() -> void:
 	ring_mesh.outer_radius = 0.46
 	ring.mesh = ring_mesh
 	var ring_mat := StandardMaterial3D.new()
-	ring_mat.albedo_color = Color("#3ce8f5")
+	ring_mat.albedo_color = color
 	ring_mat.emission_enabled = true
-	ring_mat.emission = Color("#3ce8f5")
+	ring_mat.emission = color
 	ring_mat.emission_energy_multiplier = 2.6
 	ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	ring.material_override = ring_mat
@@ -52,7 +56,7 @@ func _build_visual() -> void:
 	add_child(core)
 
 	var light := OmniLight3D.new()
-	light.light_color = Color("#48e5f5")
+	light.light_color = color
 	light.light_energy = 1.8
 	light.omni_range = 3.6
 	add_child(light)
@@ -60,6 +64,8 @@ func _build_visual() -> void:
 
 func _physics_process(delta: float) -> void:
 	_age += delta
+	if swept_from == Vector3.INF:
+		swept_from = global_position
 	global_position += direction * speed * delta
 	scale = Vector3.ONE * (1.0 + _age * 0.45)
 
@@ -72,3 +78,11 @@ func mark_hit(enemy_id: int) -> bool:
 		return false
 	_hit_ids[enemy_id] = true
 	return true
+
+
+## Avstand i XZ fra et punkt til strekningen pulsen har flydd siden sist sjekk (hindrer tunnelering).
+func swept_distance_to(p: Vector3) -> float:
+	var a := Vector3(swept_from.x, 0.0, swept_from.z) if swept_from != Vector3.INF else Vector3(global_position.x, 0.0, global_position.z)
+	var b := Vector3(global_position.x, 0.0, global_position.z)
+	var c := Geometry3D.get_closest_point_to_segment(Vector3(p.x, 0.0, p.z), a, b)
+	return c.distance_to(Vector3(p.x, 0.0, p.z))
