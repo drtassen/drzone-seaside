@@ -11,6 +11,7 @@ const HUD_SLOTS := {
 	"right": Rect2(990, 16, 272, 104),
 	"quest": Rect2(990, 128, 272, 120),
 	"vendor": Rect2(370, 128, 590, 530),
+	"settings": Rect2(440, 150, 400, 300),
 	"bottom": Rect2(170, 666, 940, 38),
 	"dialogue": Rect2(170, 470, 940, 228),
 }
@@ -68,7 +69,8 @@ var _save_timer: float = 10.0
 var sun_bar: SunProgressBar
 var button_row: HBoxContainer
 var btn_shop: Button
-var btn_touch: Button
+var btn_settings: Button
+var settings_panel: SettingsPanel
 var quest_card: PanelContainer
 var lbl_quest_title: Label
 var lbl_quest_desc: Label
@@ -78,6 +80,9 @@ var touch_enabled: bool = false
 var lbl_level: Label
 var lbl_kystglod: Label
 var lbl_weapon: Label
+## Testbar krit-rull: >= 0 overstyrer RNG (0.0 = alltid krit, 0.99 = aldri).
+var crit_roll_override: float = -1.0
+var coins_from_hits: float = 0.0
 
 
 func _ready() -> void:
@@ -110,7 +115,7 @@ func _ready() -> void:
 	progress.changed.connect(_refresh_hud)
 	progress.leveled_up.connect(_on_level_up)
 
-	set_weapon(progress.weapon_id if weapons.has(progress.weapon_id) else "magi")
+	set_weapon(progress.weapon_id if weapons.has(progress.weapon_id) and progress.owns_weapon(progress.weapon_id) else "grunn")
 	set_zone(progress.zone_id if zones.has(progress.zone_id) else "havn", false)
 	show_callout("intro")
 
@@ -197,15 +202,15 @@ func _build_v2_hud() -> void:
 	hud.add_child(button_row)
 	btn_shop = Button.new()
 	btn_shop.text = "Dr.Zone-butikk [E]"
-	btn_touch = Button.new()
-	btn_touch.text = "Touch: AV"
-	for b in [btn_shop, btn_touch]:
+	btn_settings = Button.new()
+	btn_settings.text = "Settings"
+	for b in [btn_shop, btn_settings]:
 		b.focus_mode = Control.FOCUS_NONE
 		b.add_theme_font_size_override("font_size", 13)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button_row.add_child(b)
 	btn_shop.pressed.connect(open_vendor)
-	btn_touch.pressed.connect(func(): set_touch_enabled(not touch_enabled))
+	btn_settings.pressed.connect(toggle_settings)
 
 	quest_card = PanelContainer.new()
 	quest_card.add_theme_stylebox_override("panel", _panel_style())
@@ -235,21 +240,85 @@ func _build_v2_hud() -> void:
 	vendor_panel.custom_minimum_size = Vector2(590, 0)
 	vendor_panel.visible = false
 	hud.add_child(vendor_panel)
-	vendor_panel.weapon_selected.connect(set_weapon)
+	vendor_panel.weapon_selected.connect(shop_weapon_action)
 	vendor_panel.upgrade_requested.connect(buy_upgrade)
 	vendor_panel.idle_claim_requested.connect(claim_idle)
 	vendor_panel.zone_selected.connect(func(id): set_zone(id, true))
 	vendor_panel.close_requested.connect(close_vendor)
+	vendor_panel.frosk_upgrade_requested.connect(upgrade_frosk)
+	vendor_panel.pinne_repair_requested.connect(repair_pinne)
+
+	settings_panel = SettingsPanel.new()
+	settings_panel.build(config)
+	settings_panel.position = Vector2(440, 150)
+	settings_panel.custom_minimum_size = Vector2(400, 0)
+	settings_panel.visible = false
+	hud.add_child(settings_panel)
+	settings_panel.language_selected.connect(set_language)
+	settings_panel.touch_toggle_requested.connect(func(): set_touch_enabled(not touch_enabled))
+	settings_panel.close_requested.connect(close_settings)
+
+
+# ---------- Språk (NO/EN) ----------
+func lang() -> String:
+	return progress.language if progress != null else "en"
+
+
+func t(key: String) -> String:
+	var v = config.get("strings", {}).get(key, key)
+	return VendorPanel.loc(v, lang())
+
+
+func L(v) -> String:
+	return VendorPanel.loc(v, lang())
+
+
+func set_language(code: String) -> void:
+	if code != "no" and code != "en":
+		return
+	progress.language = code
+	progress.save()
+	_refresh_hud()
+
+
+# ---------- Innstillinger ----------
+func open_settings() -> void:
+	if dialogue_box.is_open:
+		return
+	close_vendor()
+	settings_panel.refresh(lang(), touch_enabled)
+	settings_panel.visible = true
+	player.input_locked = true
+	_refresh_hud()
+
+
+func close_settings() -> void:
+	settings_panel.visible = false
+	player.input_locked = dialogue_box.is_open or vendor_panel.visible
+	_refresh_hud()
+
+
+func toggle_settings() -> void:
+	if settings_panel.visible:
+		close_settings()
+	else:
+		open_settings()
 
 
 # ---------- Våpen ----------
+func weapon_id() -> String:
+	return String(current_weapon.get("id", "grunn"))
+
+
+## Velger våpen. Butikk-våpen må være kjøpt hos Dr.Zone (ellers skjer ingenting).
 func set_weapon(id: String) -> void:
-	if not weapons.has(id):
+	id = IdleProgress.canonical_weapon_id(id)
+	if not weapons.has(id) or not progress.owns_weapon(id):
 		return
 	current_weapon = weapons[id]
 	progress.weapon_id = id
 	player.attack_cooldown = float(current_weapon.get("cooldown", 0.3))
-	if id == "pet_master" and pet == null:
+	if id == "bio_beast" and pet == null:
 		pet = PetCompanion.new()
 		pet.name = "KystFolgesvenn"
 		pet.follow_target = player
@@ -257,16 +326,54 @@ func set_weapon(id: String) -> void:
 		pet.fire_interval = float(current_weapon.get("pet_fire_interval", 0.6))
 		pet.fire_range = float(current_weapon.get("pet_range", 8.0))
 		effects_node.add_child(pet)
-		pet.spark_fired.connect(func(o, d): _spawn_pulse(o, d, current_weapon, 0.6))
-	elif id != "pet_master" and pet != null:
+		pet.spark_fired.connect(func(o, d): _spawn_pulse(o, d, current_weapon, 0.6 * frosk_companion_mult()))
+	elif id != "bio_beast" and pet != null:
 		pet.queue_free()
 		pet = null
+	_apply_weapon_modifiers()
 	_refresh_hud()
 
 
-func weapon_damage(w: Dictionary = current_weapon) -> int:
+func frosk_grade_def() -> Dictionary:
+	var grades: Array = config.get("frosk_grades", [])
+	if grades.is_empty():
+		return {"dash_cooldown_multiplier": 0.7, "companion_bonus": 0.0}
+	return grades[clampi(progress.frosk_grad, 1, grades.size()) - 1]
+
+
+func frosk_companion_mult() -> float:
+	return 1.0 + float(frosk_grade_def().get("companion_bonus", 0.0))
+
+
+## Steintavle: +2 % base stats mens Orbok er valgt.
+func base_stats_multiplier() -> float:
+	if weapon_id() == "orbok":
+		return float(weapons.get("orbok", {}).get("base_stats_multiplier", 1.02))
+	return 1.0
+
+
+func _apply_weapon_modifiers() -> void:
+	var id := weapon_id()
+	player.dash_cd_mult = float(frosk_grade_def().get("dash_cooldown_multiplier", 0.7)) if id == "bio_beast" else 1.0
+	player.gear_speed_mult = float(weapons.get("orbok", {}).get("move_speed_multiplier", 0.95)) if id == "orbok" else 1.0
+	player.set_frosk_visible(id == "bio_beast", progress.frosk_grad)
+	_apply_player_stats(false)
+
+
+func weapon_damage(w: Dictionary = current_weapon) -> float:
 	var mult := float(weapons.get("orbok", {}).get("buff_damage_mult", 1.5)) if buff_timer > 0.0 else 1.0
-	return int(round((int(w.get("damage", 1)) + progress.upgrade_level("skade")) * mult))
+	var dmg := (float(w.get("damage", 1)) + progress.upgrade_level("skade")) * mult * base_stats_multiplier()
+	dmg *= float(w.get("impact_mult", 1.0))
+	if String(w.get("id", "")) == "fektevåpen":
+		dmg *= progress.pinne_condition
+	return dmg
+
+
+func roll_crit(chance: float) -> bool:
+	if chance <= 0.0:
+		return false
+	var r := crit_roll_override if crit_roll_override >= 0.0 else _rng.randf()
+	return r < chance
 
 
 func _spawn_pulse(origin: Vector3, direction: Vector3, w: Dictionary, dmg_scale: float = 1.0) -> ResonancePulse:
@@ -274,10 +381,17 @@ func _spawn_pulse(origin: Vector3, direction: Vector3, w: Dictionary, dmg_scale:
 	pulse.direction = direction.normalized()
 	pulse.speed = float(w.get("speed", 17.5))
 	pulse.lifetime = 1.15 * float(w.get("range", 1.0))
-	pulse.damage = maxi(1, int(round(weapon_damage(w) * dmg_scale)))
+	pulse.damage = weapon_damage(w) * dmg_scale
 	pulse.color = Color(String(w.get("color", "#3ce8f5")))
 	pulse.hit_radius = float(w.get("hit_radius", 1.0))
 	pulse.splash_radius = float(w.get("splash_radius", 0.0))
+	pulse.style = String(w.get("style", "pulse"))
+	pulse.weapon_id = String(w.get("id", "grunn"))
+	if w.has("burn_duration"):
+		pulse.burn = {"duration": float(w["burn_duration"]), "tick": float(w.get("burn_tick", 0.5)), "per_tick": float(w.get("burn_damage_per_tick", 0.4))}
+	if w.has("crit_chance") and roll_crit(float(w["crit_chance"])):
+		pulse.crit = true
+		pulse.damage *= float(w.get("crit_multiplier", 2.0))
 	projectiles_node.add_child(pulse)
 	pulse.global_position = origin
 	return pulse
@@ -293,26 +407,37 @@ func _on_player_attack(origin: Vector3, direction: Vector3) -> void:
 			_spawn_pulse(origin, direction, current_weapon)
 
 
+func _apply_burn_from(w: Dictionary, e: NoiseWisp) -> void:
+	if w.has("burn_duration") and is_instance_valid(e) and not e.is_queued_for_deletion():
+		e.apply_burn(float(w["burn_duration"]), float(w.get("burn_tick", 0.5)), float(w.get("burn_damage_per_tick", 0.4)))
+
+
 func _do_slash(origin: Vector3, direction: Vector3) -> int:
 	var radius := float(current_weapon.get("radius", 2.6))
 	var half_arc := deg_to_rad(float(current_weapon.get("arc_degrees", 150.0)) * 0.5)
 	var hits := 0
+	var wear := float(current_weapon.get("wear_per_hit", 0.0))
+	var floor_c := float(current_weapon.get("wear_floor", 0.2))
 	for e in enemies_node.get_children():
-		if e is NoiseWisp:
+		if e is NoiseWisp and not e.is_queued_for_deletion():
 			var to_e := Vector3(e.global_position.x - origin.x, 0.0, e.global_position.z - origin.z)
 			if to_e.length() <= radius and absf(direction.signed_angle_to(to_e.normalized(), Vector3.UP)) <= half_arc:
 				hits += 1
 				player.add_torus_charge(float(config["player"].get("torus_charge_per_hit", 12)))
 				e.take_hit(weapon_damage(), to_e.normalized() * 9.0)
+				if wear > 0.0:
+					# Pinne: mister 1 % skade per treff, aldri under gulvet.
+					progress.pinne_condition = maxf(floor_c, progress.pinne_condition - wear)
 	var arc := MeshInstance3D.new()
 	var tm := TorusMesh.new()
 	tm.inner_radius = radius - 0.35
 	tm.outer_radius = radius
 	arc.mesh = tm
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.96, 0.93, 0.86, 0.8)
+	var col := Color(String(current_weapon.get("color", "#f6eedb")))
+	mat.albedo_color = Color(col.r, col.g, col.b, 0.8)
 	mat.emission_enabled = true
-	mat.emission = Color("#f6eedb")
+	mat.emission = col
 	mat.emission_energy_multiplier = 2.0
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -332,7 +457,7 @@ func activate_orbok(origin: Vector3, direction: Vector3) -> OrbokSigil:
 	var w: Dictionary = weapons.get("orbok", {})
 	buff_timer = float(w.get("buff_duration", 4.5))
 	player.speed_mult = float(w.get("buff_speed_mult", 1.3))
-	player.ro = mini(player.max_ro, player.ro + int(w.get("buff_regen_ro", 1)))
+	player.ro = minf(player.max_ro, player.ro + float(w.get("buff_regen_ro", 1)))
 	player.visual.buff_active = true
 	var sigil := OrbokSigil.new()
 	sigil.name = "OrbokSigil"
@@ -340,7 +465,7 @@ func activate_orbok(origin: Vector3, direction: Vector3) -> OrbokSigil:
 	sigil.radius = float(w.get("sigil_radius", 3.2))
 	sigil.duration = float(w.get("sigil_duration", 4.0))
 	sigil.tick = float(w.get("sigil_tick", 0.5))
-	sigil.damage = maxi(1, int(w.get("sigil_damage", 1)) + progress.upgrade_level("skade"))
+	sigil.damage = (float(w.get("sigil_damage", 1)) + progress.upgrade_level("skade")) * base_stats_multiplier()
 	sigil.slow_factor = float(w.get("slow_factor", 0.45))
 	sigil.slow_duration = float(w.get("slow_duration", 0.8))
 	effects_node.add_child(sigil)
@@ -374,7 +499,7 @@ func _on_player_dash(origin: Vector3, _direction: Vector3) -> void:
 func _on_player_torus(origin: Vector3) -> void:
 	var p_cfg: Dictionary = config.get("player", {})
 	var radius := float(p_cfg.get("torus_radius", 9.5))
-	var dmg := int(p_cfg.get("torus_damage", 6)) + progress.upgrade_level("skade")
+	var dmg := (float(p_cfg.get("torus_damage", 6)) + progress.upgrade_level("skade")) * base_stats_multiplier()
 	var wave := TorusShockwave.new()
 	wave.max_radius = radius
 	effects_node.add_child(wave)
@@ -424,7 +549,7 @@ func enemy_stats_for(wave: Dictionary, lvl: int) -> Dictionary:
 		"hp": maxi(1, int(round(float(wave.get("enemy_hp", 2)) * diff * sc["hp_mult"]))),
 		"speed": float(wave.get("enemy_speed", 3.2)) * sc["speed_mult"],
 		"xp": int(round(float(lv.get("xp_per_kill", 6)) * sc["reward_mult"])),
-		"kystglod": int(round(float(lv.get("kystglod_per_kill", 3)) * sc["reward_mult"])),
+		"kystglod": int(round(float(lv.get("coin_per_kill", 8)) * sc["reward_mult"])),
 	}
 
 
@@ -463,7 +588,16 @@ func spawn_wave_enemy(pos_override: Vector3 = Vector3.INF) -> NoiseWisp:
 	wisp.global_position = pos_override if pos_override != Vector3.INF else Vector3(_rng.randf_range(-9.5, 9.5), 0.25, _rng.randf_range(-4.8, -2.8))
 	wisp.configure(stats["hp"], stats["speed"], player)
 	wisp.defeated.connect(_on_enemy_defeated.bind(stats["xp"], stats["kystglod"]))
+	wisp.struck.connect(_on_enemy_struck)
 	return wisp
+
+
+## Kystglød/penger for hvert treff på en Støy-skygge (brennskade-tikk teller ikke som treff).
+func _on_enemy_struck(_damage: float) -> void:
+	var coin := float(config.get("leveling", {}).get("coin_per_hit", 3))
+	progress.kystglod += coin
+	coins_from_hits += coin
+	_refresh_hud()
 
 
 func _on_enemy_defeated(_world_pos: Vector3, xp: int, kg: int) -> void:
@@ -483,10 +617,13 @@ func _on_level_up(_lvl: int) -> void:
 
 
 func _apply_player_stats(full_heal: bool) -> void:
-	player.max_ro = int(config.get("player", {}).get("max_ro", 5)) + progress.upgrade_level("maks_ro")
+	var prev_max := player.max_ro
+	player.max_ro = (float(config.get("player", {}).get("max_ro", 5)) + progress.upgrade_level("maks_ro")) * base_stats_multiplier()
 	if full_heal:
 		player.ro = player.max_ro
-	player.ro = mini(player.ro, player.max_ro)
+	elif player.max_ro > prev_max and player.ro >= prev_max:
+		player.ro = player.max_ro
+	player.ro = minf(player.ro, player.max_ro)
 
 
 # ---------- Dr.Zone: hovedselger ----------
@@ -498,7 +635,9 @@ func is_near_vendor() -> bool:
 func open_vendor() -> void:
 	if dialogue_box.is_open:
 		return
-	vendor_panel.refresh(progress, config)
+	if settings_panel.visible:
+		settings_panel.visible = false
+	vendor_panel.refresh(progress, config, lang())
 	vendor_panel.visible = true
 	player.input_locked = true
 	_refresh_hud()
@@ -510,6 +649,51 @@ func close_vendor() -> void:
 	_refresh_hud()
 
 
+## Butikk-knapp for et våpen: kjøper (hvis råd) og velger, ellers velger kjøpt våpen.
+func shop_weapon_action(id: String) -> bool:
+	id = IdleProgress.canonical_weapon_id(id)
+	if not weapons.has(id):
+		return false
+	if not progress.owns_weapon(id):
+		var price := float(weapons[id].get("price", 0))
+		if progress.kystglod < price:
+			return false
+		progress.kystglod -= price
+		progress.owned_weapons[id] = true
+	set_weapon(id)
+	progress.save()
+	vendor_panel.refresh(progress, config, lang())
+	return true
+
+
+func upgrade_frosk() -> bool:
+	var grades: Array = config.get("frosk_grades", [])
+	if not progress.owns_weapon("bio_beast") or progress.frosk_grad >= 5 or grades.size() < progress.frosk_grad + 1:
+		return false
+	var price := float(grades[progress.frosk_grad].get("price", 0))
+	if progress.kystglod < price:
+		return false
+	progress.kystglod -= price
+	progress.frosk_grad += 1
+	_apply_weapon_modifiers()
+	progress.save()
+	vendor_panel.refresh(progress, config, lang())
+	_refresh_hud()
+	return true
+
+
+func repair_pinne() -> bool:
+	var cost := float(config.get("economy", {}).get("pinne_repair_cost", 5))
+	if not progress.owns_weapon("fektevåpen") or progress.pinne_condition >= 0.999 or progress.kystglod < cost:
+		return false
+	progress.kystglod -= cost
+	progress.pinne_condition = 1.0
+	progress.save()
+	vendor_panel.refresh(progress, config, lang())
+	_refresh_hud()
+	return true
+
+
 func buy_upgrade(id: String) -> bool:
 	if not progress.buy_upgrade(id):
 		return false
@@ -517,7 +701,7 @@ func buy_upgrade(id: String) -> bool:
 	_apply_player_stats(id == "maks_ro")
 	progress.save()
 	check_quests()
-	vendor_panel.refresh(progress, config)
+	vendor_panel.refresh(progress, config, lang())
 	return true
 
 
@@ -525,7 +709,7 @@ func claim_idle() -> float:
 	var amount := progress.claim_idle()
 	idle_claimed_total += amount
 	progress.save()
-	vendor_panel.refresh(progress, config)
+	vendor_panel.refresh(progress, config, lang())
 	return amount
 
 
@@ -580,14 +764,16 @@ func _process(delta: float) -> void:
 		progress.save()
 
 	if Input.is_action_just_pressed("interact") and not dialogue_box.is_open and Engine.get_process_frames() != _dialog_closed_frame:
-		if vendor_panel.visible:
+		if settings_panel.visible:
+			close_settings()
+		elif vendor_panel.visible:
 			close_vendor()
 		elif is_near_vendor():
 			open_vendor()
 	if vendor_panel.visible and Engine.get_process_frames() % 15 == 0:
-		vendor_panel.refresh(progress, config)
+		vendor_panel.refresh(progress, config, lang())
 
-	if dialogue_box.is_open or vendor_panel.visible or victory_reached or game_over:
+	if dialogue_box.is_open or vendor_panel.visible or settings_panel.visible or victory_reached or game_over:
 		_refresh_hud()
 		return
 	if enemies_to_spawn > 0:
@@ -603,7 +789,7 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion and not dialogue_box.is_open and not vendor_panel.visible:
+	if event is InputEventMouseMotion and not dialogue_box.is_open and not vendor_panel.visible and not settings_panel.visible:
 		var ray_origin := camera.project_ray_origin(event.position)
 		var ray_dir := camera.project_ray_normal(event.position)
 		if absf(ray_dir.y) > 0.001:
@@ -629,12 +815,17 @@ func _check_combat_collisions() -> void:
 			if not (enemy is NoiseWisp) or enemy.is_queued_for_deletion():
 				continue
 			if proj.swept_distance_to(enemy.global_position) <= proj.hit_radius and proj.mark_hit(enemy.get_instance_id()):
+				var src: Dictionary = weapons.get(proj.weapon_id, {})
 				if proj.splash_radius > 0.0:
 					for other in enemies_node.get_children():
 						if other != enemy and other is NoiseWisp and not other.is_queued_for_deletion():
 							if other.global_position.distance_to(enemy.global_position) <= proj.splash_radius:
-								other.take_hit(maxi(1, proj.damage / 2), Vector3.ZERO)
+								other.take_hit(maxf(0.25, proj.damage * 0.5), Vector3.ZERO)
+								_apply_burn_from(src, other)
 				enemy.take_hit(proj.damage, proj.direction * 7.5)
+				if proj.crit and is_instance_valid(enemy) and not enemy.is_queued_for_deletion():
+					enemy.flash_crit()
+				_apply_burn_from(src, enemy)
 				player.add_torus_charge(hit_charge)
 				proj.queue_free()
 				break
@@ -682,6 +873,7 @@ func restart_run() -> void:
 	player.configure(config.get("player", {}), config.get("arena", {}))
 	player.attack_cooldown = float(current_weapon.get("cooldown", 0.3))
 	player.speed_mult = 1.0
+	_apply_weapon_modifiers()
 	_apply_player_stats(true)
 	player.torus_charge = 0.0
 	player.global_position = Vector3(-6.4, 0.0, 1.2)
@@ -696,7 +888,7 @@ func restart_run() -> void:
 func get_visible_ui_rects() -> Array:
 	var out: Array = []
 	for pair in [["left", hud_left_panel], ["right", hud_right_panel], ["bottom", hud_bottom_panel], ["sun", sun_bar],
-			["buttons", button_row], ["quest", quest_card], ["vendor", vendor_panel]]:
+			["buttons", button_row], ["quest", quest_card], ["vendor", vendor_panel], ["settings", settings_panel]]:
 		if pair[1].visible:
 			out.append([pair[0], pair[1].get_global_rect()])
 	if dialogue_box.is_open:
@@ -714,39 +906,52 @@ func get_visible_ui_slots() -> Array:
 	return out
 
 
+func _num(v: float) -> String:
+	return str(int(round(v))) if is_equal_approx(v, round(v)) else "%.1f" % v
+
+
 func _refresh_hud() -> void:
 	if sun_bar == null:
 		return
-	var want_touch := touch_enabled and not dialogue_box.is_open and not vendor_panel.visible
+	var want_touch := touch_enabled and not dialogue_box.is_open and not vendor_panel.visible and not settings_panel.visible
 	if touch_controls.visible != want_touch:
 		touch_controls.set_enabled(want_touch)
 	hud_bottom_panel.visible = not dialogue_box.is_open and not touch_enabled
-	btn_touch.text = "Touch: PÅ" if touch_enabled else "Touch: AV"
+	btn_shop.text = t("shop_button")
+	btn_settings.text = t("settings_button")
+	if settings_panel.visible:
+		settings_panel.refresh(lang(), touch_enabled)
 	lbl_title.text = "Dr.Zone: Seaside · v2"
-	lbl_ro.text = "Ro: %d / %d" % [player.ro, player.max_ro]
-	lbl_dash.text = "Dash: KLAR" if player.is_dash_ready() else "Dash: Lader..."
+	lbl_ro.text = "Ro: %s / %s" % [_num(player.ro), _num(player.max_ro)]
+	lbl_dash.text = "%s: %s" % [t("dash"), t("ready") if player.is_dash_ready() else t("charging")]
 	bar_torus.value = player.torus_charge
 	lbl_torus.text = "12-toners Torus: KLAR! [Q / Y]" if player.torus_charge >= 100.0 else "Torus-ladning: %d%%" % int(round(player.torus_charge))
-	lbl_level.text = "Nivå %d · XP %d/%d" % [progress.level, progress.xp, progress.xp_to_next()]
-	lbl_kystglod.text = "Kystglød: %d  (+%.1f/s idle)" % [int(progress.kystglod), progress.idle_rate()]
-	var wname := String(current_weapon.get("name", ""))
-	lbl_weapon.text = "Våpen: %s%s" % [wname, "  · Orbok-buff!" if buff_timer > 0.0 else ""]
+	lbl_level.text = "%s %d · XP %d/%d" % [t("level"), progress.level, progress.xp, progress.xp_to_next()]
+	lbl_kystglod.text = "%s: %d  (+%.1f/s %s)" % [t("currency"), int(progress.kystglod), progress.idle_rate(), t("idle_short")]
+	var wname := L(current_weapon.get("weapon_name", current_weapon.get("name", "")))
+	if weapon_id() == "fektevåpen":
+		wname += " %d %%" % int(round(progress.pinne_condition * 100.0))
+	elif weapon_id() == "bio_beast":
+		wname += " · %s %d/5" % [t("grad"), progress.frosk_grad]
+	lbl_weapon.text = "%s: %s%s" % [t("weapon"), wname, "  · " + t("orbok_buff") if buff_timer > 0.0 else ""]
 
 	var tw := total_waves()
-	var zname := String(current_zone.get("name", "Havn"))
-	lbl_wave.text = "%s klarnet! (%d/%d)" % [zname, tw, tw] if victory_reached else "%s · Bølge %d / %d" % [zname, mini(current_wave_idx + 1, tw), tw]
-	lbl_enemies.text = "Støy-skygger igjen: %d" % (enemies_to_spawn + enemies_node.get_child_count())
-	lbl_score.text = "Klarnet: %d" % defeated_count
+	var zname := L(current_zone.get("name", "Havn"))
+	lbl_wave.text = "%s %s (%d/%d)" % [zname, t("cleared"), tw, tw] if victory_reached else "%s · %s %d / %d" % [zname, t("wave"), mini(current_wave_idx + 1, tw), tw]
+	lbl_enemies.text = "%s: %d" % [t("left"), enemies_to_spawn + enemies_node.get_child_count()]
+	lbl_score.text = "%s: %d" % [t("score"), defeated_count]
+	sun_bar.label_sunrise = t("sunrise")
+	sun_bar.label_sunset = t("sunset")
 	sun_bar.set_progress(level_progress(), zname)
 
 	var q := active_quest()
 	if q.is_empty():
-		lbl_quest_title.text = "Alle stripe-oppdrag fullført"
-		lbl_quest_desc.text = "Dr.Zone har flere striper på vei."
+		lbl_quest_title.text = t("all_quests")
+		lbl_quest_desc.text = t("more_strips")
 	else:
-		lbl_quest_title.text = "%s: %s" % [q["strip"], q["title"]]
-		lbl_quest_desc.text = "%s (%d/%d)" % [q["desc"], mini(quest_value(q), int(q["target"])), int(q["target"])]
+		lbl_quest_title.text = "%s: %s" % [L(q["strip"]), L(q["title"])]
+		lbl_quest_desc.text = "%s (%d/%d)" % [L(q["desc"]), mini(quest_value(q), int(q["target"])), int(q["target"])]
 	if touch_enabled:
 		lbl_controls.text = ""
 	else:
-		lbl_controls.text = "WASD / Venstre spak: Gå  •  Klikk / J / A: Angrep  •  Mellomrom / B: Dash  •  Q / Y: Torus  •  E / X: Butikk"
+		lbl_controls.text = t("controls")

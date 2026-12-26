@@ -48,6 +48,11 @@ func _has_joy(action: String, kind: String, idx: int, val: float = 0.0) -> bool:
 	return false
 
 
+func _unlock_all(main) -> void:
+	for id in IdleProgress.SHOP_IDS:
+		main.progress.owned_weapons[id] = true
+
+
 func _clear(main) -> void:
 	for n in [main.enemies_node, main.projectiles_node]:
 		for c in n.get_children():
@@ -93,14 +98,14 @@ func _initialize() -> void:
 	var wids: Array = []
 	for w in cfg["weapons"]:
 		wids.append(w["id"])
-	_assert(wids == ["magi", "skytevåpen", "fektevåpen", "pet_master", "orbok"], "5 våpenklasser i data: %s" % [wids])
-	var orbok: Dictionary = cfg["weapons"][4]
-	_assert(orbok["name"] == "Orbok" and orbok["kind"] == "book" and String(orbok["desc"]).to_lower().find("bok") != -1 and String(orbok["desc"]).to_lower().find("rune") == -1, "Orbok er bok med buffs + tilkalt effekt (ikke rune-bølge)")
+	_assert(wids == ["grunn", "magi", "skytevåpen", "fektevåpen", "bio_beast", "orbok"], "Grunn-puls + 5 våpenklasser i data: %s" % [wids])
+	var orbok: Dictionary = cfg["weapons"][5]
+	_assert(orbok["name"]["no"] == "Orbok" and orbok["kind"] == "book" and String(orbok["desc"]["no"]).to_lower().find("bok") != -1 and String(orbok["desc"]["en"]).to_lower().find("rune") == -1, "Orbok er bok med buffs + tilkalt effekt (ikke rune-bølge)")
 	var zids: Array = []
 	for z in cfg["zones"]:
 		zids.append(z["id"])
 	_assert(zids == ["havn", "fjell", "vik", "kanal"], "4 kystsoner i data")
-	_assert(cfg["quests"].size() == 3 and String(cfg["quests"][0]["strip"]).begins_with("Stripe"), "3 oppdrag basert på Dr.Zone-stripene")
+	_assert(cfg["quests"].size() == 3 and String(cfg["quests"][0]["strip"]["no"]).begins_with("Stripe"), "3 oppdrag basert på Dr.Zone-stripene")
 	_assert(cfg.has("leveling") and cfg.has("idle") and cfg.has("upgrades") and cfg.has("day_cycle") and cfg.has("vendor"), "Leveling/idle/oppgraderinger/dag-syklus/selger i data")
 
 	# --- Boot splash ---
@@ -209,12 +214,13 @@ func _initialize() -> void:
 	_assert(player.max_ro == ro_before + 1, "Oppgradering Maks Ro øker maks Ro")
 	main.buy_upgrade("idle")
 	_assert(main.progress.idle_rate() > 0.5, "Oppgradering Idle-inntekt øker rate")
-	main.vendor_panel.weapon_buttons["fektevåpen"].pressed.emit()
-	_assert(main.progress.weapon_id == "fektevåpen", "Våpenbytte i butikken")
+	main.vendor_panel.weapon_action_buttons["fektevåpen"].pressed.emit()
+	_assert(main.progress.weapon_id == "fektevåpen" and main.progress.owns_weapon("fektevåpen"), "Våpenkjøp/-bytte i butikken")
 	main.vendor_panel.close_button.pressed.emit()
 	_assert(not main.vendor_panel.visible and not player.input_locked, "Butikken lukkes rent")
 
 	# --- Våpenklasser ---
+	_unlock_all(main)
 	main.progress.upgrades["skade"] = 0
 	player.global_position = Vector3(0.0, 0.0, 2.0)
 	player.ro = 99
@@ -248,19 +254,19 @@ func _initialize() -> void:
 	var f2 = main.spawn_wave_enemy(Vector3(0.9, 0.0, 3.6))
 	f1.hp = 50; f2.hp = 50
 	var hits: int = main._do_slash(player.global_position, Vector3(0, 0, 1))
-	_assert(hits == 2 and f1.hp <= 47 and f2.hp <= 47, "Fektevåpen: bred sigd-hogg kløyver 2 med burst")
-	# Pet Master
-	main.set_weapon("pet_master")
-	_assert(main.pet != null and main.pet.is_inside_tree(), "Pet Master: Kyst-følgesvenn aktiv")
+	_assert(hits == 2 and f1.hp <= 47.1 and f2.hp <= 47.1, "Fektevåpen: bred sigd-hogg kløyver 2 med burst")
+	# Bio Beast
+	main.set_weapon("bio_beast")
+	_assert(main.pet != null and main.pet.is_inside_tree(), "Bio Beast: Kyst-følgesvenn aktiv")
 	_clear(main)
 	var p1 = main.spawn_wave_enemy(Vector3(2.0, 0.0, 4.5))
 	p1.hp = 50
 	p1.move_speed = 0.0
 	await _frames(90)
-	_assert(main.pet.shots_fired > 0 and p1.hp < 50, "Pet Master: følgesvenn skyter gnister automatisk (%d skudd)" % main.pet.shots_fired)
+	_assert(main.pet.shots_fired > 0 and p1.hp < 50, "Bio Beast: følgesvenn skyter gnister automatisk (%d skudd)" % main.pet.shots_fired)
 	# Orbok
 	main.set_weapon("orbok")
-	_assert(main.pet == null, "Pet fjernes ved bytte fra Pet Master")
+	_assert(main.pet == null, "Følgesvenn fjernes ved bytte fra Bio Beast")
 	_clear(main)
 	player.ro = 3
 	player.max_ro = 5
@@ -268,7 +274,7 @@ func _initialize() -> void:
 	o1.hp = 50
 	var dmg_before: int = main.weapon_damage(main.weapons["magi"])
 	var sigil: OrbokSigil = main.activate_orbok(player.global_position, Vector3(0, 0, 1))
-	_assert(main.buff_timer > 0.0 and player.speed_mult > 1.0 and player.ro == 4 and player.visual.buff_active, "Orbok: bok gir buff (fart, Ro-regen, gyllen aura)")
+	_assert(main.buff_timer > 0.0 and player.speed_mult > 1.0 and is_equal_approx(player.ro, 4.0) and player.visual.buff_active, "Orbok: bok gir buff (fart, Ro-regen, gyllen aura)")
 	_assert(main.weapon_damage(main.weapons["magi"]) > dmg_before, "Orbok: skade-buff aktiv")
 	o1.global_position = sigil.global_position
 	var hit_n := sigil.pulse_now()
@@ -344,7 +350,7 @@ func _initialize() -> void:
 	main.upgrades_bought = 0
 	main.weapons_with_kills = {}
 	main._refresh_hud()
-	_assert(main.lbl_quest_title.text.find("Stripe 08") != -1, "Aktivt oppdrag vises i HUD: %s" % main.lbl_quest_title.text)
+	_assert((main.lbl_quest_title.text.find("Strip 08") != -1 or main.lbl_quest_title.text.find("Stripe 08") != -1), "Aktivt oppdrag vises i HUD: %s" % main.lbl_quest_title.text)
 	player.add_torus_charge(100.0)
 	player.try_torus_special()
 	_assert(prog.quests_done.has("stripe_08"), "Stripe 08: Geometrien i lyden fullført (12-toners Torus)")
@@ -366,6 +372,256 @@ func _initialize() -> void:
 	main._check_combat_collisions()
 	_assert(main.victory_reached and main.zones_cleared.has("havn") and is_equal_approx(main.level_progress(), 1.0), "Siste bølge → sone klarnet, solnedgang 100 %")
 	await _check_ui(main, "seier-dialog")
+
+	# --- Våpenkartet: Bio Beast + 5 våpen, butikk, mynter, språk ---
+	var data_txt := FileAccess.get_file_as_string("res://data/seaside_action.json")
+	var pm_found := data_txt.find("Pet Master") != -1
+	for d in ["res://scripts", "res://scenes", "res://tests"]:
+		for f in DirAccess.get_files_at(d):
+			if f.ends_with(".gd") or f.ends_with(".tscn"):
+				var tx := FileAccess.get_file_as_string(d.path_join(f))
+				if (tx.find("Pet Master") != -1 and f != "verify_prototype.gd") or (tx.find("\"pet_master\"") != -1 and f != "verify_prototype.gd" and f != "idle_progress.gd"):
+					pm_found = true
+	_assert(not pm_found and not main.weapons.has("pet_master") and main.weapons.has("bio_beast"), "Bio Beast: ingen «Pet Master» i data/UI, nøkkel bio_beast")
+	var map_ids := {}
+	for w in cfg["weapons"]:
+		if w.has("map_id"):
+			map_ids[w["id"]] = w["map_id"]
+	_assert(map_ids == {"magi": "vapen-my0g3m9j", "skytevåpen": "vapen-my0fxc5q", "fektevåpen": "vapen-my0h100c", "bio_beast": "vapen-my0fehn9", "orbok": "vapen-my0fnkho"}, "Våpenkartet: eksakt map_id per våpenklasse")
+
+	main.restart_run()
+	main.enemies_to_spawn = 99
+	main.spawn_timer = 9999.0
+	main.dialogue_box.hide_dialogue()
+	main.player.input_locked = false
+
+	# Fersk lagring: Grunn-puls, alle 5 låst, språk en
+	prog.reset_state()
+	main.set_weapon("grunn")
+	_clear(main)
+	var locked := true
+	for id in IdleProgress.SHOP_IDS:
+		if prog.owns_weapon(id):
+			locked = false
+	_assert(locked and prog.weapon_id == "grunn" and main.weapon_id() == "grunn", "Fersk lagring: starter med gratis Grunn-puls, alle 5 våpen låst")
+	_assert(prog.language == "en", "Standardspråk på fersk lagring er \"en\"")
+	main.set_weapon("magi")
+	_assert(main.weapon_id() == "grunn", "Låst våpen kan ikke velges før det er kjøpt")
+
+	# Mynter per treff
+	player.global_position = Vector3(0.0, 0.0, 2.0)
+	var m1 = main.spawn_wave_enemy(Vector3(0.0, 0.0, 5.0))
+	m1.hp = 50; m1.max_hp = 50
+	m1.move_speed = 0.0
+	prog.kystglod = 0.0
+	player.attack_cd_timer = 0.0
+	player.try_attack(Vector3(0, 0, 1))
+	await _frames(25)
+	_assert(m1.hp < 50 and prog.kystglod >= 3.0, "Treff på Støy-skygge gir Kystglød umiddelbart (+%.0f)" % prog.kystglod)
+	var kg_hit := prog.kystglod
+	m1.take_hit(9999, Vector3.ZERO)
+	_assert(prog.kystglod >= kg_hit + 8.0, "Klarnet Støy-skygge gir drapsbonus (+%.0f)" % (prog.kystglod - kg_hit))
+	_clear(main)
+
+	# Kjøp alle 5 i Dr.Zone-butikken
+	main.open_vendor()
+	prog.kystglod = 0.0
+	main.vendor_panel.refresh(prog, cfg, "en")
+	_assert(main.vendor_panel.weapon_action_buttons["fektevåpen"].disabled and main.vendor_panel.weapon_action_buttons["fektevåpen"].text == "Buy (10)", "Uten Kystglød: Pinne viser «Buy (10)» og er deaktivert")
+	prog.kystglod = 500.0
+	var prices := {"fektevåpen": 10, "skytevåpen": 15, "magi": 20, "orbok": 20, "bio_beast": 25}
+	var bought_ok := true
+	for id in ["fektevåpen", "skytevåpen", "magi", "orbok", "bio_beast"]:
+		var before_kg: float = prog.kystglod
+		main.vendor_panel.weapon_action_buttons[id].pressed.emit()
+		if not prog.owns_weapon(id) or prog.weapon_id != id or not is_equal_approx(prog.kystglod, before_kg - prices[id]):
+			bought_ok = false
+			printerr("  kjøp feilet: ", id, " kg ", before_kg, " -> ", prog.kystglod)
+	_assert(bought_ok, "Alle 5 våpen kjøpes og velges i Dr.Zone-butikken til testprisene 10/15/20/20/25")
+	_assert(main.vendor_panel.weapon_action_buttons["bio_beast"].text == "Equipped" and main.vendor_panel.weapon_action_buttons["magi"].text == "Equip", "Kjøpt våpen: knappen viser Equipped / Equip")
+	main.vendor_panel.grunn_button.pressed.emit()
+	_assert(prog.weapon_id == "grunn", "Grunn-puls kan velges igjen i butikken")
+	await _check_ui(main, "butikk med våpenkart")
+
+	# Flammeball
+	main.close_vendor()
+	main.set_weapon("magi")
+	_clear(main)
+	var fb = main.spawn_wave_enemy(Vector3(0.0, 0.0, 5.0))
+	fb.hp = 500; fb.max_hp = 500
+	fb.move_speed = 0.0
+	var fire: ResonancePulse = main._spawn_pulse(player.global_position + Vector3(0, 0.9, 0), Vector3(0, 0, 1), main.weapons["magi"])
+	_assert(fire.style == "fireball" and is_equal_approx(fire.damage, 0.5), "Flammeball: ildkule med lav treffskade (%.2f)" % fire.damage)
+	await _frames(25)
+	_assert(fb.hp < 500 and fb.hp > 495.0 and fb.is_burning(), "Flammeball: lav treffskade og brennskade starter (hp %.2f)" % fb.hp)
+	var hp_burn0: float = fb.hp
+	await _frames(120)
+	var mid_burn: float = fb.hp
+	_assert(mid_burn < hp_burn0 and fb.burn_ticks_done >= 2, "Flammeball: brennskade tikker (hp %.2f → %.2f, %d tikk)" % [hp_burn0, mid_burn, fb.burn_ticks_done])
+	fb.apply_burn(5.0, 0.5, 0.4)
+	_assert(is_equal_approx(fb.burn_timer, 5.0), "Flammeball: nytt treff fornyer brennskaden til 5,0 s")
+	await _frames(330)
+	_assert(not fb.is_burning(), "Flammeball: brennskaden utløper etter 5 s")
+	var hp_after: float = fb.hp
+	await _frames(60)
+	_assert(is_equal_approx(fb.hp, hp_after) and hp_burn0 - hp_after >= 3.0, "Flammeball: ingen brennskade etter utløp (totalt %.2f)" % (hp_burn0 - hp_after))
+	_clear(main)
+
+	# Sprettert
+	main.set_weapon("skytevåpen")
+	_assert(is_equal_approx(float(main.weapons["skytevåpen"]["crit_chance"]), 0.05) and is_equal_approx(float(main.weapons["skytevåpen"]["crit_multiplier"]), 2.0), "Sprettert: +5 %% kritisk treff, ×2 krit-multiplikator")
+	main.crit_roll_override = 0.01
+	var peb: ResonancePulse = main._spawn_pulse(player.global_position + Vector3(0, 0.9, 0), Vector3(0, 0, 1), main.weapons["skytevåpen"])
+	_assert(peb.style == "pebble" and peb.crit and is_equal_approx(peb.damage, 2.0), "Sprettert: småstein med krit gir ×2 skade (%.2f)" % peb.damage)
+	main.crit_roll_override = 0.5
+	var peb2: ResonancePulse = main._spawn_pulse(player.global_position + Vector3(0, 0.9, 0), Vector3(0, 0, 1), main.weapons["skytevåpen"])
+	_assert(not peb2.crit and is_equal_approx(peb2.damage, 1.0), "Sprettert: uten krit normal skade (%.2f)" % peb2.damage)
+	main.crit_roll_override = -1.0
+	var crits := 0
+	for i in range(4000):
+		if main.roll_crit(0.05):
+			crits += 1
+	_assert(crits > 120 and crits < 280, "Sprettert: krit-raten er ~5 %% over 4000 skudd (%d)" % crits)
+	_clear(main)
+	for c in main.projectiles_node.get_children():
+		c.free()
+
+	# Pinne
+	main.set_weapon("fektevåpen")
+	prog.pinne_condition = 1.0
+	_clear(main)
+	var pn = main.spawn_wave_enemy(Vector3(0.0, 0.0, 3.4))
+	pn.hp = 500; pn.max_hp = 500
+	for i in range(3):
+		main._do_slash(player.global_position, Vector3(0, 0, 1))
+	_assert(is_equal_approx(prog.pinne_condition, 0.97), "Pinne: 3 treff → 97 %% tilstand (%.2f)" % prog.pinne_condition)
+	main._refresh_hud()
+	_assert(main.lbl_weapon.text.find("97 %") != -1, "Pinne: tilstand vises i HUD (%s)" % main.lbl_weapon.text)
+	for i in range(200):
+		main._do_slash(player.global_position, Vector3(0, 0, 1))
+	_assert(is_equal_approx(prog.pinne_condition, 0.2), "Pinne: slitasje stopper på gulvet 20 %% (%.2f)" % prog.pinne_condition)
+	main.open_vendor()
+	prog.kystglod = 50.0
+	main.vendor_panel.refresh(prog, cfg, "en")
+	_assert(main.vendor_panel.pinne_button.text.find("20 %") != -1, "Pinne: reparasjonsknapp viser tilstand (%s)" % main.vendor_panel.pinne_button.text)
+	main.vendor_panel.pinne_button.pressed.emit()
+	_assert(is_equal_approx(prog.pinne_condition, 1.0) and is_equal_approx(prog.kystglod, 45.0), "Pinne: Reparer / Ny pinne hos Dr.Zone gir 100 %% (kost 5)")
+	main.close_vendor()
+	_clear(main)
+
+	# Frosk
+	main.set_weapon("bio_beast")
+	prog.frosk_grad = 1
+	main.set_weapon("grunn")
+	main.set_weapon("bio_beast")
+	var frog: Node = player.frosk
+	_assert(frog != null and frog.visible and frog.name == "ShoulderFrosk", "Frosk: 3D-frosk på skulderen synlig med Bio Beast")
+	player.dash_cd_timer = 0.0
+	player.try_dash(Vector3(1, 0, 0))
+	_assert(is_equal_approx(player.dash_cd_timer, player.dash_cooldown * 0.7), "Frosk Grad 1: −30 %% dash-cooldown (%.3f s)" % player.dash_cd_timer)
+	main.open_vendor()
+	prog.kystglod = 500.0
+	var expect := [0.65, 0.60, 0.55, 0.50]
+	var costs := [15.0, 25.0, 35.0, 50.0]
+	var grad_ok := true
+	for i in range(4):
+		var b4: float = prog.kystglod
+		main.vendor_panel.frosk_button.pressed.emit()
+		player.dash_cd_timer = 0.0
+		player.is_dashing = false
+		player.try_dash(Vector3(1, 0, 0))
+		if prog.frosk_grad != i + 2 or not is_equal_approx(b4 - prog.kystglod, costs[i]) or absf(player.dash_cd_timer - player.dash_cooldown * expect[i]) > 0.001:
+			grad_ok = false
+			printerr("  grad ", prog.frosk_grad, " cd ", player.dash_cd_timer)
+	_assert(grad_ok and main.vendor_panel.frosk_button.disabled, "Frosk: oppgradert Grad 1 → 5 hos Dr.Zone (−35/−40/−45/−50 %% dash-CD), maks ved 5")
+	_assert(frog.grade == 5, "Frosk: utseendet følger graderingen (Grad %d)" % frog.grade)
+	main.close_vendor()
+	main.set_weapon("grunn")
+	_assert(not player.frosk.visible and is_equal_approx(player.dash_cd_mult, 1.0), "Frosk skjules og dash-CD normal når Bio Beast ikke er valgt")
+
+	# Steintavle
+	main.set_weapon("grunn")
+	var base_dmg: float = main.weapon_damage(main.weapons["grunn"])
+	var base_ro: float = player.max_ro
+	main.set_weapon("orbok")
+	_assert(is_equal_approx(main.base_stats_multiplier(), 1.02) and is_equal_approx(player.max_ro, base_ro * 1.02), "Steintavle: +2 %% base stats (maks Ro %.2f → %.2f)" % [base_ro, player.max_ro])
+	_assert(is_equal_approx(player.gear_speed_mult, 0.95), "Steintavle: −5 %% bevegelsesfart")
+	_assert(is_equal_approx(main.weapon_damage(main.weapons["grunn"]), base_dmg * 1.02), "Steintavle: +2 %% skade")
+	player.ro = 2.0
+	var sg: OrbokSigil = main.activate_orbok(player.global_position, Vector3(0, 0, 1))
+	_assert(main.buff_timer > 0.0 and sg != null and sg.is_inside_tree() and player.speed_mult > 1.0, "Steintavle: Orbok-buff + Resonans-sirkel virker fortsatt")
+	main.buff_timer = 0.0
+	player.speed_mult = 1.0
+	for c in main.effects_node.get_children():
+		if c is OrbokSigil:
+			c.free()
+
+	# Lagring: kjøp, pinne, frosk
+	prog.pinne_condition = 0.93
+	prog.save_path = "user://seaside_save_vapen_test.json"
+	prog.language = "no"
+	_assert(prog.save(), "Lagring av våpenkart-tilstand")
+	var p3 := IdleProgress.new()
+	root.add_child(p3)
+	p3.configure(cfg)
+	p3.save_path = prog.save_path
+	p3.accrue_enabled = false
+	p3.load_save()
+	var all_owned := true
+	for id in IdleProgress.SHOP_IDS:
+		if not p3.owns_weapon(id):
+			all_owned = false
+	_assert(all_owned and p3.frosk_grad == 5 and is_equal_approx(p3.pinne_condition, 0.93) and p3.language == "no", "Kjøpte våpen, Pinne-tilstand, Frosk Grad 5 og språk lagres/lastes")
+	# Eldre lagring med pet_master
+	var lf := FileAccess.open(prog.save_path, FileAccess.WRITE)
+	lf.store_string(JSON.stringify({"weapon_id": "pet_master", "kystglod": 7}))
+	lf.close()
+	p3.load_save()
+	_assert(p3.weapon_id == "bio_beast" and p3.owns_weapon("bio_beast") and p3.language == "en", "Eldre lagring: pet_master → bio_beast, manglende språk → en")
+	p3.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(prog.save_path))
+	prog.save_path = "user://seaside_save_test.json"
+
+	# Språk via Innstillinger
+	prog.language = "en"
+	main.open_settings()
+	_assert(main.settings_panel.visible and main.settings_panel._title.text == "Settings", "Settings åpnes fra HUD-knappen")
+	await _check_ui(main, "settings åpen")
+	var en_ok := true
+	var no_ok := true
+	var en_names := {"magi": "Magic · Fireball", "skytevåpen": "Ranged · Slingshot", "fektevåpen": "Melee · Stick", "bio_beast": "Bio Beast · Frog", "orbok": "Orbok · Tome\nStone Tablet"}
+	var no_names := {"magi": "Magi · Flammeball", "skytevåpen": "Skytevåpen · Sprettert", "fektevåpen": "Fektevåpen · Pinne", "bio_beast": "Bio Beast · Frosk", "orbok": "Orbok · Steintavle"}
+	main.vendor_panel.refresh(prog, cfg, main.lang())
+	for id in en_names:
+		if main.vendor_panel.weapon_buttons[id].text != en_names[id]:
+			en_ok = false
+			printerr("  EN ", id, ": ", main.vendor_panel.weapon_buttons[id].text)
+	_assert(en_ok and main.btn_settings.text == "Settings" and main.lbl_weapon.text.begins_with("Weapon:"), "EN: alle 5 klasser + våpen på engelsk i Dr.Zone-butikken og HUD")
+	main.settings_panel.lang_buttons["no"].pressed.emit()
+	main.vendor_panel.refresh(prog, cfg, main.lang())
+	for id in no_names:
+		if main.vendor_panel.weapon_buttons[id].text != no_names[id]:
+			no_ok = false
+			printerr("  NO ", id, ": ", main.vendor_panel.weapon_buttons[id].text)
+	_assert(prog.language == "no" and no_ok and main.settings_panel._title.text == "Innstillinger" and main.btn_settings.text == "Innstillinger" and main.lbl_weapon.text.begins_with("Våpen:") and main.vendor_panel.weapon_action_buttons["magi"].text == "Velg", "NO: bytte i Innstillinger oppdaterer HUD, Settings og Dr.Zone-butikken")
+	main.settings_panel.touch_button.pressed.emit()
+	_assert(main.touch_enabled and main.settings_panel.touch_button.text == "Touch: PÅ", "Touch-bryter i Innstillinger")
+	main.settings_panel.touch_button.pressed.emit()
+	main._refresh_hud()
+	await _check_ui(main, "settings på norsk")
+	var p4 := IdleProgress.new()
+	root.add_child(p4)
+	p4.configure(cfg)
+	p4.save_path = prog.save_path
+	p4.accrue_enabled = false
+	p4.load_save()
+	_assert(p4.language == "no", "Språkvalget lagres i user://seaside_save.json")
+	p4.free()
+	main.settings_panel.lang_buttons["en"].pressed.emit()
+	_assert(prog.language == "en" and main.settings_panel._title.text == "Settings", "Tilbake til EN")
+	main.close_settings()
+	_assert(not main.settings_panel.visible, "Innstillinger lukkes rent")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(prog.save_path))
 
 	print("=== RESULTAT: %d bestått, %d feilet ===" % [passes, failures.size()])
 	quit(0 if failures.is_empty() else 1)

@@ -4,6 +4,8 @@ extends Control
 
 var progress: float = 0.0
 var zone_name: String = "Havn"
+var label_sunrise: String = "Sunrise"
+var label_sunset: String = "Sunset"
 
 
 func _ready() -> void:
@@ -52,6 +54,6 @@ func _draw() -> void:
 	var sun_pos := center + Vector2(cos(a2) * rx, -sin(a2) * ry)
 	draw_circle(sun_pos, 9.0, sun_color(progress))
 	draw_line(Vector2(left.x - 8, 48), Vector2(right.x + 8, 48), Color(0.35, 0.55, 0.8, 0.6), 2.0)
-	draw_string(font, Vector2(8, 56), "Soloppgang", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#ffcf9a"))
-	draw_string(font, Vector2(size.x - 80, 56), "Solnedgang", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#ff9a6a"))
+	draw_string(font, Vector2(8, 56), label_sunrise, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#ffcf9a"))
+	draw_string(font, Vector2(size.x - 80, 56), label_sunset, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#ff9a6a"))
 	draw_string(font, Vector2(0, 40), "%s · %d%%" % [zone_name, int(round(progress * 100.0))], HORIZONTAL_ALIGNMENT_CENTER, size.x, 14, Color("#f6eedb"))

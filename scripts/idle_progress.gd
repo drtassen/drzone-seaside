@@ -15,10 +15,18 @@ var idle_pending: float = 0.0
 var level: int = 1
 var xp: int = 0
 var upgrades: Dictionary = {}
-var weapon_id: String = "magi"
+var weapon_id: String = "grunn"
+## Våpenkartet: kjøpte våpen (klasse-id → true), Pinne-tilstand, Frosk-gradering og språk.
+var owned_weapons: Dictionary = {}
+var pinne_condition: float = 1.0
+var frosk_grad: int = 1
+var language: String = "en"
+const LEGACY_IDS := {"pet_master": "bio_beast"}
+const SHOP_IDS := ["magi", "skytevåpen", "fektevåpen", "bio_beast", "orbok"]
 var zone_id: String = "havn"
 var quests_done: Dictionary = {}
 var accrue_enabled: bool = true
+var _default_language: String = "en"
 
 
 func configure(full_cfg: Dictionary) -> void:
@@ -26,6 +34,7 @@ func configure(full_cfg: Dictionary) -> void:
 	cfg_idle = full_cfg.get("idle", {})
 	upgrade_defs = full_cfg.get("upgrades", [])
 	save_path = String(cfg_idle.get("save_path", save_path))
+	_default_language = String(full_cfg.get("economy", {}).get("default_language", "en"))
 	reset_state()
 
 
@@ -37,9 +46,13 @@ func reset_state() -> void:
 	upgrades = {}
 	for u in upgrade_defs:
 		upgrades[String(u.get("id", ""))] = 0
-	weapon_id = "magi"
+	weapon_id = "grunn"
 	zone_id = "havn"
 	quests_done = {}
+	owned_weapons = {}
+	pinne_condition = 1.0
+	frosk_grad = 1
+	language = _default_language
 	emit_signal("changed")
 
 
@@ -112,9 +125,19 @@ func buy_upgrade(id: String) -> bool:
 	return true
 
 
+static func canonical_weapon_id(id: String) -> String:
+	return String(LEGACY_IDS.get(id, id))
+
+
+func owns_weapon(id: String) -> bool:
+	id = canonical_weapon_id(id)
+	return id == "grunn" or bool(owned_weapons.get(id, false))
+
+
 func to_dict() -> Dictionary:
 	return {"kystglod": kystglod, "idle_pending": idle_pending, "level": level, "xp": xp, "upgrades": upgrades,
-		"weapon_id": weapon_id, "zone_id": zone_id, "quests_done": quests_done, "saved_unix": Time.get_unix_time_from_system()}
+		"weapon_id": weapon_id, "zone_id": zone_id, "quests_done": quests_done, "saved_unix": Time.get_unix_time_from_system(),
+		"owned_weapons": owned_weapons, "pinne_condition": pinne_condition, "frosk_grad": frosk_grad, "language": language}
 
 
 func save() -> bool:
@@ -138,7 +161,23 @@ func load_save(now_unix: float = -1.0) -> float:
 	xp = int(d.get("xp", 0))
 	for k in d.get("upgrades", {}):
 		upgrades[String(k)] = int(d["upgrades"][k])
-	weapon_id = String(d.get("weapon_id", "magi"))
+	weapon_id = canonical_weapon_id(String(d.get("weapon_id", "grunn")))
+	owned_weapons = {}
+	if d.has("owned_weapons"):
+		for k in d.get("owned_weapons", {}):
+			if bool(d["owned_weapons"][k]):
+				owned_weapons[canonical_weapon_id(String(k))] = true
+	else:
+		# Eldre v2-lagring: alle våpen var gratis, så behold dem som kjøpt.
+		for id in SHOP_IDS:
+			owned_weapons[id] = true
+	if not owns_weapon(weapon_id):
+		weapon_id = "grunn"
+	pinne_condition = clampf(float(d.get("pinne_condition", 1.0)), 0.0, 1.0)
+	frosk_grad = clampi(int(d.get("frosk_grad", 1)), 1, 5)
+	language = String(d.get("language", _default_language))
+	if language != "no" and language != "en":
+		language = _default_language
 	zone_id = String(d.get("zone_id", "havn"))
 	quests_done = d.get("quests_done", {})
 	var now := Time.get_unix_time_from_system() if now_unix < 0.0 else now_unix

@@ -32,6 +32,8 @@ func _initialize() -> void:
 	for i in range(3):
 		await process_frame
 	main.progress.save_path = "user://seaside_save_shots.json"
+	for id in IdleProgress.SHOP_IDS:
+		main.progress.owned_weapons[id] = true
 	var p: Player3D = main.player
 
 	# 07: Soloppgang i Havn, Dr.Zone-bod + åpen butikk
@@ -49,10 +51,10 @@ func _initialize() -> void:
 	await _shot("07_v2_sunrise_vendor.png")
 	main.close_vendor()
 
-	# 08: Middag, Pet Master + Orbok mot nivåskalerte Støy-skygger
+	# 08: Middag, Bio Beast + Orbok mot nivåskalerte Støy-skygger
 	_freeze(main)
 	main.progress.level = 5
-	main.set_weapon("pet_master")
+	main.set_weapon("bio_beast")
 	p.global_position = Vector3(0.0, 0.0, 1.6)
 	p.aim_direction = Vector3(0.3, 0.0, -1.0).normalized()
 	p.visual.rotation.y = atan2(p.aim_direction.x, p.aim_direction.z)

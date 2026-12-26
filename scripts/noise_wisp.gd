@@ -2,10 +2,11 @@ class_name NoiseWisp
 extends CharacterBody3D
 
 signal defeated(world_pos: Vector3)
+signal struck(damage: float)
 
 enum State { CHASE, TELEGRAPH, LUNGE }
 
-var hp: int = 2
+var hp: float = 2.0
 var move_speed: float = 3.2
 var target_node: Node3D
 var state: State = State.CHASE
@@ -14,12 +15,20 @@ var _lunge_dir: Vector3 = Vector3.ZERO
 var _knockback: Vector3 = Vector3.ZERO
 var _flash_timer: float = 0.0
 var _time: float = 0.0
-var max_hp: int = 2
+var max_hp: float = 2.0
 var slow_factor: float = 1.0
 var slow_timer: float = 0.0
+var burn_timer: float = 0.0
+var burn_tick: float = 0.5
+var burn_damage_per_tick: float = 0.4
+var _burn_accum: float = 0.0
+var burn_ticks_done: int = 0
+var _gold_flash: bool = false
 
 var _shards_pivot: Node3D
 var _core_mat: StandardMaterial3D
+var _shard_mat: StandardMaterial3D
+var _burn_light: OmniLight3D
 var _telegraph_ring: MeshInstance3D
 
 
@@ -27,7 +36,7 @@ func _ready() -> void:
 	_build_visual()
 
 
-func configure(hp_value: int, speed: float, target: Node3D) -> void:
+func configure(hp_value: float, speed: float, target: Node3D) -> void:
 	hp = hp_value
 	max_hp = hp_value
 	move_speed = speed
@@ -63,6 +72,7 @@ func _build_visual() -> void:
 	add_child(_shards_pivot)
 
 	var shard_mat := StandardMaterial3D.new()
+	_shard_mat = shard_mat
 	shard_mat.albedo_color = Color("#e83b72")
 	shard_mat.emission_enabled = true
 	shard_mat.emission = Color("#ff477e")
@@ -95,6 +105,14 @@ func _build_visual() -> void:
 	_telegraph_ring.visible = false
 	add_child(_telegraph_ring)
 
+	_burn_light = OmniLight3D.new()
+	_burn_light.light_color = Color("#ff8a2a")
+	_burn_light.light_energy = 3.0
+	_burn_light.omni_range = 3.2
+	_burn_light.position = Vector3(0.0, 1.0, 0.0)
+	_burn_light.visible = false
+	add_child(_burn_light)
+
 
 func _physics_process(delta: float) -> void:
 	_time += delta
@@ -107,11 +125,43 @@ func _physics_process(delta: float) -> void:
 		_shards_pivot.rotation.y += delta * (6.5 if state == State.TELEGRAPH else 2.8)
 		_shards_pivot.position.y = 0.78 + sin(_time * 4.5) * 0.08
 
-	if _flash_timer > 0.0:
-		_flash_timer -= delta
-		if _core_mat != null:
-			_core_mat.emission = Color.WHITE if _flash_timer > 0.0 else Color("#8f225a")
-			_core_mat.emission_energy_multiplier = 3.2 if _flash_timer > 0.0 else 0.9
+	if burn_timer > 0.0:
+		burn_timer = maxf(0.0, burn_timer - delta)
+		_burn_accum += delta
+		while _burn_accum >= burn_tick and burn_timer >= 0.0 and hp > 0.0:
+			_burn_accum -= burn_tick
+			burn_ticks_done += 1
+			if take_hit(burn_damage_per_tick, Vector3.ZERO, true):
+				return
+		if burn_timer <= 0.0:
+			_burn_accum = 0.0
+
+	if _core_mat != null:
+		if _flash_timer > 0.0:
+			_flash_timer -= delta
+			_core_mat.emission = Color("#ffe27a") if _gold_flash else Color.WHITE
+			_core_mat.emission_energy_multiplier = 4.0 if _gold_flash else 3.2
+		elif burn_timer > 0.0:
+			# Varm oransje/rav-glød mens Støy-skyggen brenner (Flammeball)
+			_core_mat.emission = Color("#ff8a2a")
+			_core_mat.albedo_color = Color("#5a2a12")
+			_core_mat.emission_energy_multiplier = 2.6 + sin(_time * 14.0) * 0.6
+			if _shard_mat != null:
+				_shard_mat.albedo_color = Color("#ff9a2e")
+				_shard_mat.emission = Color("#ffb347")
+				_shard_mat.emission_energy_multiplier = 3.2
+			if _burn_light != null:
+				_burn_light.visible = true
+		else:
+			_core_mat.emission = Color("#8f225a")
+			_core_mat.albedo_color = Color("#241230")
+			_core_mat.emission_energy_multiplier = 0.9
+			if _shard_mat != null:
+				_shard_mat.albedo_color = Color("#e83b72")
+				_shard_mat.emission = Color("#ff477e")
+				_shard_mat.emission_energy_multiplier = 1.9
+			if _burn_light != null:
+				_burn_light.visible = false
 
 	if _knockback.length() > 0.15:
 		velocity = _knockback
@@ -152,10 +202,31 @@ func apply_slow(factor: float, duration: float) -> void:
 	slow_timer = maxf(slow_timer, duration)
 
 
-func take_hit(damage: int, knockback_vec: Vector3) -> bool:
+func is_burning() -> bool:
+	return burn_timer > 0.0
+
+
+## Flammeball: brennskade i `duration` sekunder. Nye treff fornyer varigheten rent.
+func apply_burn(duration: float, tick: float, damage_per_tick: float) -> void:
+	burn_timer = duration
+	burn_tick = maxf(0.05, tick)
+	burn_damage_per_tick = damage_per_tick
+	if _burn_accum >= burn_tick:
+		_burn_accum = 0.0
+
+
+func flash_crit() -> void:
+	_gold_flash = true
+	_flash_timer = 0.22
+
+
+func take_hit(damage: float, knockback_vec: Vector3, from_burn: bool = false) -> bool:
 	hp -= damage
-	_knockback = knockback_vec
-	_flash_timer = 0.14
+	if not from_burn:
+		_knockback = knockback_vec
+		_flash_timer = 0.14
+		_gold_flash = false
+		emit_signal("struck", damage)
 	if hp <= 0:
 		emit_signal("defeated", global_position)
 		queue_free()

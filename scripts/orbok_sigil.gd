@@ -6,7 +6,7 @@ var enemies_root: Node3D
 var radius: float = 3.2
 var duration: float = 4.0
 var tick: float = 0.5
-var damage: int = 1
+var damage: float = 1.0
 var slow_factor: float = 0.45
 var slow_duration: float = 0.8
 var pulses: int = 0

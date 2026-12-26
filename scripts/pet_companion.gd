@@ -1,6 +1,6 @@
 class_name PetCompanion
 extends Node3D
-## Kyst-følgesvenn (Pet Master): sirkler rundt spilleren og skyter gnister mot nærmeste Støy-skygge.
+## Kyst-følgesvenn (Bio Beast): sirkler rundt spilleren og skyter gnister mot nærmeste Støy-skygge.
 
 signal spark_fired(origin: Vector3, direction: Vector3)
 

@@ -82,7 +82,8 @@
     "enemy_speed_per_level": 0.04,
     "enemy_speed_cap": 1.6,
     "reward_per_level": 0.25,
-    "kystglod_per_kill": 3
+    "coin_per_hit": 3,
+    "coin_per_kill": 8
   },
   "idle": {
     "base_rate_per_sec": 0.5,
@@ -94,44 +95,109 @@
   "upgrades": [
     {
       "id": "skade",
-      "name": "Skade",
-      "desc": "+1 skade på alle våpen",
+      "name": {
+        "no": "Skade",
+        "en": "Damage"
+      },
+      "desc": {
+        "no": "+1 skade på alle våpen",
+        "en": "+1 damage on all weapons"
+      },
       "base_cost": 20,
       "cost_growth": 1.6
     },
     {
       "id": "maks_ro",
-      "name": "Maks Ro",
-      "desc": "+1 maks Ro",
+      "name": {
+        "no": "Maks Ro",
+        "en": "Max Ro"
+      },
+      "desc": {
+        "no": "+1 maks Ro",
+        "en": "+1 max Ro"
+      },
       "base_cost": 25,
       "cost_growth": 1.7
     },
     {
       "id": "idle",
-      "name": "Idle-inntekt",
-      "desc": "+0,5 Kystglød/sek",
+      "name": {
+        "no": "Idle-inntekt",
+        "en": "Idle income"
+      },
+      "desc": {
+        "no": "+0,5 Kystglød/sek",
+        "en": "+0.5 Kystglød/sec"
+      },
       "base_cost": 15,
       "cost_growth": 1.5
     }
   ],
   "weapons": [
     {
+      "id": "grunn",
+      "name": {
+        "no": "Grunn-puls",
+        "en": "Basic Pulse"
+      },
+      "weapon_name": {
+        "no": "Grunn-puls",
+        "en": "Basic Pulse"
+      },
+      "desc": {
+        "no": "Gratis kyst-puls. Skyt Støy-skygger, tjen Kystglød og kjøp våpen hos Dr.Zone.",
+        "en": "Free coastal pulse. Shoot Støy-skygger, earn Kystglød and buy weapons from Dr.Zone."
+      },
+      "kind": "projectile",
+      "price": 0,
+      "damage": 1,
+      "cooldown": 0.28,
+      "speed": 17.5,
+      "range": 1,
+      "hit_radius": 0.9,
+      "splash_radius": 0,
+      "color": "#3ce8f5"
+    },
+    {
       "id": "magi",
-      "name": "Magi",
-      "desc": "Cyan resonans-kule med sprut",
+      "name": {
+        "no": "Magi",
+        "en": "Magic"
+      },
+      "desc": {
+        "no": "Flammeball: lav treffskade, men 5 sekunders brennskade på Støy-skygger.",
+        "en": "Fireball: low impact damage, but 5 seconds of burn on Støy-skygger."
+      },
       "kind": "projectile",
       "damage": 1,
       "cooldown": 0.42,
       "speed": 13,
       "range": 1,
       "hit_radius": 0.9,
-      "splash_radius": 2.4,
-      "color": "#3ce8f5"
+      "splash_radius": 1.6,
+      "color": "#ff8a2a",
+      "map_id": "vapen-my0g3m9j",
+      "price": 20,
+      "weapon_name": {
+        "no": "Flammeball",
+        "en": "Fireball"
+      },
+      "style": "fireball",
+      "impact_mult": 0.5,
+      "burn_duration": 5.0,
+      "burn_tick": 0.5,
+      "burn_damage_per_tick": 0.4
     },
     {
       "id": "skytevåpen",
-      "name": "Skytevåpen",
-      "desc": "Raske gylne kystbolter",
+      "name": {
+        "no": "Skytevåpen",
+        "en": "Ranged"
+      },
+      "desc": {
+        "no": "Sprettert: skyter raske småsteiner med +5 % sjanse for kritisk treff (×2 skade).",
+        "en": "Slingshot: fires fast pebbles with +5% critical strike chance (×2 damage)."
+      },
       "kind": "projectile",
       "damage": 1,
       "cooldown": 0.13,
@@ -139,23 +205,52 @@
       "range": 1,
       "hit_radius": 0.75,
       "splash_radius": 0,
-      "color": "#ffd25a"
+      "color": "#8a7a66",
+      "map_id": "vapen-my0fxc5q",
+      "price": 15,
+      "weapon_name": {
+        "no": "Sprettert",
+        "en": "Slingshot"
+      },
+      "style": "pebble",
+      "crit_chance": 0.05,
+      "crit_multiplier": 2.0
     },
     {
       "id": "fektevåpen",
-      "name": "Fektevåpen",
-      "desc": "Bred sigd-hogg på nært hold",
+      "name": {
+        "no": "Fektevåpen",
+        "en": "Melee"
+      },
+      "desc": {
+        "no": "Pinne: trepinne som mister 1 % skade for hvert treff (ned til 20 %). Reparer hos Dr.Zone.",
+        "en": "Stick: wooden stick that loses 1% damage on every hit (down to 20%). Repair at Dr.Zone."
+      },
       "kind": "slash",
       "damage": 3,
       "cooldown": 0.38,
       "radius": 2.6,
       "arc_degrees": 150,
-      "color": "#f6eedb"
+      "color": "#b98a52",
+      "map_id": "vapen-my0h100c",
+      "price": 10,
+      "weapon_name": {
+        "no": "Pinne",
+        "en": "Stick"
+      },
+      "wear_per_hit": 0.01,
+      "wear_floor": 0.2
     },
     {
-      "id": "pet_master",
-      "name": "Pet Master",
-      "desc": "Kyst-følgesvenn skyter gnister",
+      "id": "bio_beast",
+      "name": {
+        "no": "Bio Beast",
+        "en": "Bio Beast"
+      },
+      "desc": {
+        "no": "Frosk: frosken på skulderen din senker dash-cooldown med 30 % (Grad 1/5, opptil 50 % ved Grad 5/5).",
+        "en": "Frog: the frog on your shoulder lowers dash cooldown by 30% (Tier 1/5, up to 50% at Tier 5/5)."
+      },
       "kind": "pet",
       "damage": 1,
       "cooldown": 0.5,
@@ -165,12 +260,24 @@
       "splash_radius": 0,
       "pet_fire_interval": 0.6,
       "pet_range": 8,
-      "color": "#7ef29d"
+      "color": "#7ef29d",
+      "map_id": "vapen-my0fehn9",
+      "price": 25,
+      "weapon_name": {
+        "no": "Frosk",
+        "en": "Frog"
+      }
     },
     {
       "id": "orbok",
-      "name": "Orbok",
-      "desc": "Bok som gir buffs og tilkaller Resonans-sirkel",
+      "name": {
+        "no": "Orbok",
+        "en": "Orbok"
+      },
+      "desc": {
+        "no": "Steintavle: +2 % base stats, −5 % bevegelsesfart. Orbok gir buffs og tilkaller Resonans-sirkel.",
+        "en": "Stone Tablet: +2% base stats, −5% movement speed. Orbok grants buffs and summons the Resonans-sirkel."
+      },
       "kind": "book",
       "damage": 1,
       "cooldown": 5,
@@ -184,13 +291,28 @@
       "sigil_damage": 1,
       "slow_factor": 0.45,
       "slow_duration": 0.8,
-      "color": "#ffd25a"
+      "color": "#ffd25a",
+      "map_id": "vapen-my0fnkho",
+      "price": 20,
+      "weapon_name": {
+        "no": "Steintavle",
+        "en": "Stone Tablet"
+      },
+      "subtitle": {
+        "no": "",
+        "en": "Tome"
+      },
+      "base_stats_multiplier": 1.02,
+      "move_speed_multiplier": 0.95
     }
   ],
   "zones": [
     {
       "id": "havn",
-      "name": "Havn",
+      "name": {
+        "no": "Havn",
+        "en": "Harbor"
+      },
       "desc": "Havnebrygge med kasser",
       "ground": "#8f7758",
       "deck": "#8c765c",
@@ -200,7 +322,10 @@
     },
     {
       "id": "fjell",
-      "name": "Fjell",
+      "name": {
+        "no": "Fjell",
+        "en": "Mountain"
+      },
       "desc": "Kystfjell, klipper og steinblokker",
       "ground": "#6f7066",
       "deck": "#776a5a",
@@ -210,7 +335,10 @@
     },
     {
       "id": "vik",
-      "name": "Vik",
+      "name": {
+        "no": "Vik",
+        "en": "Cove"
+      },
       "desc": "Lun vik med gyllen sand",
       "ground": "#c9a466",
       "deck": "#9a8263",
@@ -220,7 +348,10 @@
     },
     {
       "id": "kanal",
-      "name": "Kanal",
+      "name": {
+        "no": "Kanal",
+        "en": "Canal"
+      },
       "desc": "Steinkai og lykter langs kanalen",
       "ground": "#6c6a70",
       "deck": "#5f5a58",
@@ -255,9 +386,18 @@
   "quests": [
     {
       "id": "stripe_08",
-      "strip": "Stripe 08",
-      "title": "Geometrien i lyden",
-      "desc": "Utløs 12-toners Torus",
+      "strip": {
+        "no": "Stripe 08",
+        "en": "Strip 08"
+      },
+      "title": {
+        "no": "Geometrien i lyden",
+        "en": "The geometry of sound"
+      },
+      "desc": {
+        "no": "Utløs 12-toners Torus",
+        "en": "Unleash the 12-tone Torus"
+      },
       "objective": "torus",
       "target": 1,
       "reward_xp": 30,
@@ -265,9 +405,18 @@
     },
     {
       "id": "stripe_01",
-      "strip": "Stripe 01",
-      "title": "Ro i egen drakt",
-      "desc": "Kjøp en oppgradering hos Dr.Zone",
+      "strip": {
+        "no": "Stripe 01",
+        "en": "Strip 01"
+      },
+      "title": {
+        "no": "Ro i egen drakt",
+        "en": "Calm in your own coat"
+      },
+      "desc": {
+        "no": "Kjøp en oppgradering hos Dr.Zone",
+        "en": "Buy an upgrade from Dr.Zone"
+      },
       "objective": "upgrade",
       "target": 1,
       "reward_xp": 30,
@@ -275,9 +424,18 @@
     },
     {
       "id": "stripe_07",
-      "strip": "Stripe 07",
-      "title": "Rask info",
-      "desc": "Klarne Støy-skygger med 2 våpenklasser",
+      "strip": {
+        "no": "Stripe 07",
+        "en": "Strip 07"
+      },
+      "title": {
+        "no": "Rask info",
+        "en": "Quick info"
+      },
+      "desc": {
+        "no": "Klarne Støy-skygger med 2 våpenklasser",
+        "en": "Clear Støy-skygger with 2 weapon classes"
+      },
       "objective": "weapon_variety",
       "target": 2,
       "reward_xp": 40,
@@ -293,6 +451,211 @@
       0.6
     ],
     "interact_radius": 2.6,
-    "greeting": "Velkommen til boden min. Velg våpenklasse, kjøp oppgraderinger eller hent Kystglød."
+    "greeting": {
+      "no": "Velkommen til boden min. Kjøp og velg våpen, oppgrader Frosk eller Pinne, og hent Kystglød.",
+      "en": "Welcome to my stall. Buy and equip weapons, upgrade the Frog or repair the Stick, and claim Kystglød."
+    }
+  },
+  "economy": {
+    "pinne_repair_cost": 5,
+    "default_language": "en"
+  },
+  "frosk_grades": [
+    {
+      "grad": 1,
+      "dash_cooldown_multiplier": 0.7,
+      "price": 0,
+      "companion_bonus": 0.0
+    },
+    {
+      "grad": 2,
+      "dash_cooldown_multiplier": 0.65,
+      "price": 15,
+      "companion_bonus": 0.1
+    },
+    {
+      "grad": 3,
+      "dash_cooldown_multiplier": 0.6,
+      "price": 25,
+      "companion_bonus": 0.2
+    },
+    {
+      "grad": 4,
+      "dash_cooldown_multiplier": 0.55,
+      "price": 35,
+      "companion_bonus": 0.3
+    },
+    {
+      "grad": 5,
+      "dash_cooldown_multiplier": 0.5,
+      "price": 50,
+      "companion_bonus": 0.4
+    }
+  ],
+  "strings": {
+    "shop_button": {
+      "no": "Dr.Zone-butikk [E]",
+      "en": "Dr.Zone shop [E]"
+    },
+    "settings_button": {
+      "no": "Innstillinger",
+      "en": "Settings"
+    },
+    "settings_title": {
+      "no": "Innstillinger",
+      "en": "Settings"
+    },
+    "language": {
+      "no": "Språk",
+      "en": "Language"
+    },
+    "touch": {
+      "no": "Berøring",
+      "en": "Touch"
+    },
+    "touch_on": {
+      "no": "Touch: PÅ",
+      "en": "Touch: ON"
+    },
+    "touch_off": {
+      "no": "Touch: AV",
+      "en": "Touch: OFF"
+    },
+    "close": {
+      "no": "Lukk",
+      "en": "Close"
+    },
+    "classes": {
+      "no": "Våpenklasser",
+      "en": "Weapon classes"
+    },
+    "weapons": {
+      "no": "Våpen fra Dr.Zone",
+      "en": "Weapons from Dr.Zone"
+    },
+    "upgrades": {
+      "no": "Oppgraderinger (Kystglød)",
+      "en": "Upgrades (Kystglød)"
+    },
+    "idle": {
+      "no": "Idle-progresjon",
+      "en": "Idle progression"
+    },
+    "zones": {
+      "no": "Kystsoner",
+      "en": "Coastal zones"
+    },
+    "claim": {
+      "no": "Hent Kystglød",
+      "en": "Claim Kystglød"
+    },
+    "close_e": {
+      "no": "Lukk [E]",
+      "en": "Close [E]"
+    },
+    "buy": {
+      "no": "Kjøp",
+      "en": "Buy"
+    },
+    "equip": {
+      "no": "Velg",
+      "en": "Equip"
+    },
+    "equipped": {
+      "no": "Aktiv",
+      "en": "Equipped"
+    },
+    "repair": {
+      "no": "Reparer",
+      "en": "Repair"
+    },
+    "new_stick": {
+      "no": "Ny pinne",
+      "en": "New stick"
+    },
+    "upgrade_frosk": {
+      "no": "Oppgrader Frosk",
+      "en": "Upgrade Frog"
+    },
+    "grad": {
+      "no": "Grad",
+      "en": "Tier"
+    },
+    "max": {
+      "no": "Maks",
+      "en": "Max"
+    },
+    "currency": {
+      "no": "Kystglød",
+      "en": "Kystglød"
+    },
+    "weapon": {
+      "no": "Våpen",
+      "en": "Weapon"
+    },
+    "level": {
+      "no": "Nivå",
+      "en": "Level"
+    },
+    "idle_short": {
+      "no": "idle",
+      "en": "idle"
+    },
+    "waiting": {
+      "no": "Kystglød venter",
+      "en": "Kystglød waiting"
+    },
+    "dash": {
+      "no": "Dash",
+      "en": "Dash"
+    },
+    "ready": {
+      "no": "KLAR",
+      "en": "READY"
+    },
+    "charging": {
+      "no": "Lader...",
+      "en": "Charging..."
+    },
+    "orbok_buff": {
+      "no": "Orbok-buff!",
+      "en": "Orbok buff!"
+    },
+    "cleared": {
+      "no": "klarnet!",
+      "en": "cleared!"
+    },
+    "wave": {
+      "no": "Bølge",
+      "en": "Wave"
+    },
+    "left": {
+      "no": "Støy-skygger igjen",
+      "en": "Støy-skygger left"
+    },
+    "score": {
+      "no": "Klarnet",
+      "en": "Cleared"
+    },
+    "all_quests": {
+      "no": "Alle stripe-oppdrag fullført",
+      "en": "All strip quests complete"
+    },
+    "more_strips": {
+      "no": "Dr.Zone har flere striper på vei.",
+      "en": "Dr.Zone has more strips on the way."
+    },
+    "controls": {
+      "no": "WASD / Venstre spak: Gå  •  Klikk / J / A: Angrep  •  Mellomrom / B: Dash  •  Q / Y: Torus  •  E / X: Butikk",
+      "en": "WASD / Left stick: Move  •  Click / J / A: Attack  •  Space / B: Dash  •  Q / Y: Torus  •  E / X: Shop"
+    },
+    "sunrise": {
+      "no": "Soloppgang",
+      "en": "Sunrise"
+    },
+    "sunset": {
+      "no": "Solnedgang",
+      "en": "Sunset"
+    }
   }
 }

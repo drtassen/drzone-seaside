@@ -6,8 +6,8 @@ signal torus_triggered(origin: Vector3)
 signal dash_started(origin: Vector3, direction: Vector3)
 signal stats_changed
 
-var max_ro: int = 5
-var ro: int = 5
+var max_ro: float = 5.0
+var ro: float = 5.0
 var move_speed: float = 7.4
 var dash_speed: float = 19.5
 var dash_duration: float = 0.18
@@ -28,13 +28,17 @@ var aim_direction: Vector3 = Vector3(0.0, 0.0, 1.0)
 var _dash_dir: Vector3 = Vector3(0.0, 0.0, 1.0)
 
 var speed_mult: float = 1.0
+## Våpenmodifikatorer (Frosk: dash-CD, Steintavle: fart)
+var dash_cd_mult: float = 1.0
+var gear_speed_mult: float = 1.0
+var frosk: ShoulderFrosk
 var right_stick_deadzone: float = 0.35
 
 @onready var visual = $Visual
 
 
 func configure(cfg: Dictionary, arena_cfg: Dictionary) -> void:
-	max_ro = int(cfg.get("max_ro", 5))
+	max_ro = float(cfg.get("max_ro", 5))
 	ro = max_ro
 	move_speed = float(cfg.get("move_speed", 7.4))
 	dash_speed = float(cfg.get("dash_speed", 19.5))
@@ -87,7 +91,7 @@ func _physics_process(delta: float) -> void:
 		if dash_timer <= 0.0:
 			is_dashing = false
 	else:
-		velocity = move_dir * move_speed * speed_mult
+		velocity = move_dir * move_speed * speed_mult * gear_speed_mult
 
 	move_and_slide()
 
@@ -124,7 +128,7 @@ func try_dash(dir_override: Vector3 = Vector3.ZERO) -> bool:
 	_dash_dir = dir_override.normalized() if dir_override.length() > 0.05 else aim_direction.normalized()
 	is_dashing = true
 	dash_timer = dash_duration
-	dash_cd_timer = dash_cooldown
+	dash_cd_timer = dash_cooldown * dash_cd_mult
 	invulnerable_timer = maxf(invulnerable_timer, dash_duration + 0.08)
 	emit_signal("dash_started", global_position, _dash_dir)
 	emit_signal("stats_changed")
@@ -160,10 +164,23 @@ func try_torus_special() -> bool:
 	return true
 
 
-func take_damage(amount: int) -> bool:
+## Frosk på skulderen (Bio Beast). Vises når Bio Beast · Frosk er valgt.
+func set_frosk_visible(on: bool, grade: int = 1) -> void:
+	if on and frosk == null:
+		frosk = ShoulderFrosk.new()
+		frosk.name = "ShoulderFrosk"
+		visual.add_child(frosk)
+		# Utenfor stråhattens brem (radius 0.52), over høyre skulder — synlig fra toppkameraet.
+		frosk.position = Vector3(0.6, 1.02, 0.02)
+	if frosk != null:
+		frosk.visible = on
+		frosk.set_grade(grade)
+
+
+func take_damage(amount: float) -> bool:
 	if is_dashing or invulnerable_timer > 0.0 or ro <= 0:
 		return false
-	ro = maxi(0, ro - amount)
+	ro = maxf(0.0, ro - amount)
 	invulnerable_timer = 0.85
 	emit_signal("stats_changed")
 	return true
