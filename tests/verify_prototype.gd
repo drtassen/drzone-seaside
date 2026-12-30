@@ -365,12 +365,17 @@ func _initialize() -> void:
 	main._refresh_hud()
 	_assert(main.active_quest().is_empty(), "Alle 3 stripe-oppdrag fullført")
 
-	# --- Sone klarnet ---
+	# --- Siste bølge → Solnedgangs-boss → Sone klarnet ---
 	_clear(main)
 	main.current_wave_idx = 2
 	main.enemies_to_spawn = 0
 	main._check_combat_collisions()
-	_assert(main.victory_reached and main.zones_cleared.has("havn") and is_equal_approx(main.level_progress(), 1.0), "Siste bølge → sone klarnet, solnedgang 100 %")
+	_assert(main.active_boss != null and main.level_progress() >= 0.90 and not main.victory_reached, "Siste bølge → solnedgangs-boss spawner ved horisonten")
+	main._refresh_hud()
+	await _check_ui(main, "boss-bar")
+	main.active_boss.take_hit(99999, Vector3.ZERO)
+	await process_frame
+	_assert(main.victory_reached and main.zones_cleared.has("havn") and is_equal_approx(main.level_progress(), 1.0), "Solnedgangs-boss slått → sone klarnet, solnedgang 100 %")
 	await _check_ui(main, "seier-dialog")
 
 	# --- Våpenkartet: Bio Beast + 5 våpen, butikk, mynter, språk ---
@@ -621,6 +626,227 @@ func _initialize() -> void:
 	_assert(prog.language == "en" and main.settings_panel._title.text == "Settings", "Tilbake til EN")
 	main.close_settings()
 	_assert(not main.settings_panel.visible, "Innstillinger lukkes rent")
+
+	# =====================================================================
+	# PROTOTYPE: 10 våpengrener (+ respec), 4 solnedgangs-bosser, 5 bod-nivåer, ekspedisjoner, F9
+	# =====================================================================
+	main.set_language("en")
+	main.set_zone("havn", false)
+	_clear(main)
+	main.dialogue_box.hide_dialogue()
+	player.input_locked = false
+
+	# --- F9 / test-tildeling av Kystglød ---
+	var kg_before_grant: float = prog.kystglod
+	main.grant_test_kystglod()
+	_assert(is_equal_approx(prog.kystglod, kg_before_grant + 200.0), "Test-tildeling (F9): +200 Kystglød")
+	prog.kystglod = 5000.0
+	for id in ["magi", "skytevåpen", "fektevåpen", "bio_beast", "orbok"]:
+		prog.owned_weapons[id] = true
+
+	# --- 1) Fektevåpen: Drivvedsverd vs Lang stav ---
+	main.set_weapon("fektevåpen")
+	prog.pinne_condition = 0.80
+	_assert(main.buy_weapon_branch("fektevåpen", "driftwood_sword"), "Kjøp gren: Drivvedsverd / Driftwood Sword")
+	var e_ds = main.spawn_wave_enemy(Vector3(0.0, 0.0, 3.0))
+	e_ds.hp = 50.0; e_ds.max_hp = 50.0; e_ds.move_speed = 0.0
+	player.global_position = Vector3(0.0, 0.0, 1.0)
+	main._do_slash(player.global_position, Vector3(0, 0, 1))
+	_assert(is_equal_approx(prog.pinne_condition, 0.80) and e_ds.hp < 46.0, "Drivvedsverd: ingen slitasje + høyere skade")
+	_clear(main)
+	_assert(main.respec_weapon_branch("fektevåpen") and prog.weapon_branch("fektevåpen") == "", "Respec av våpengren (fektevåpen)")
+	_assert(main.buy_weapon_branch("fektevåpen", "long_staff"), "Kjøp gren: Lang stav / Long Staff")
+	var e_ls = main.spawn_wave_enemy(Vector3(3.2, 0.0, 0.6))
+	e_ls.hp = 50.0; e_ls.max_hp = 50.0; e_ls.move_speed = 0.0
+	player.global_position = Vector3(0.0, 0.0, 1.0)
+	var ls_hits: int = main._do_slash(player.global_position, Vector3(0, 0, 1))
+	_assert(ls_hits == 1 and e_ls._knockback.length() >= 15.0, "Lang stav: bred bue (240°) + sterk knockback (%.1f)" % e_ls._knockback.length())
+	_clear(main)
+
+	# --- 2) Magi: Ildregn vs Spredebrann ---
+	main.set_weapon("magi")
+	_assert(main.buy_weapon_branch("magi", "fire_rain"), "Kjøp gren: Ildregn / Fire Rain")
+	var fr_a = main.spawn_wave_enemy(Vector3(0.0, 0.0, 4.0))
+	var fr_b = main.spawn_wave_enemy(Vector3(2.4, 0.0, 4.0))
+	for e in [fr_a, fr_b]:
+		e.hp = 50.0; e.max_hp = 50.0; e.move_speed = 0.0
+	player.global_position = Vector3(0.0, 0.0, 1.0)
+	main._on_player_attack(Vector3(0.0, 0.9, 1.5), Vector3(0, 0, 1))
+	for i in range(25):
+		await physics_frame
+		main._check_combat_collisions()
+	_assert(fr_a.is_burning() and fr_b.is_burning(), "Ildregn: tenner på begge fiender i områdesonen")
+	_clear(main)
+	_assert(main.respec_weapon_branch("magi") and main.buy_weapon_branch("magi", "spreading_fire"), "Respec + kjøp gren: Spredebrann / Spreading Fire")
+	var sf_a = main.spawn_wave_enemy(Vector3(0.0, 0.0, 4.0))
+	var sf_b = main.spawn_wave_enemy(Vector3(3.0, 0.0, 4.0))
+	for e in [sf_a, sf_b]:
+		e.hp = 50.0; e.max_hp = 50.0; e.move_speed = 0.0
+	sf_a.apply_burn(5.0, 0.25, 0.4, 4.2)
+	for i in range(25):
+		await physics_frame
+	_assert(sf_b.is_burning(), "Spredebrann: brennskade hopper til fiende i nærheten")
+	_clear(main)
+
+	# --- 3) Skytevåpen: Fyrlykt-armbrøst vs Strandhagle ---
+	main.set_weapon("skytevåpen")
+	_assert(main.buy_weapon_branch("skytevåpen", "lighthouse_crossbow"), "Kjøp gren: Fyrlykt-armbrøst / Lighthouse Crossbow")
+	main.crit_roll_override = 0.20
+	var cb_p: ResonancePulse = main._spawn_pulse(Vector3(0, 0.9, 1.0), Vector3(0, 0, 1), main.effective_weapon("skytevåpen"))
+	main.crit_roll_override = -1.0
+	_assert(cb_p.crit and cb_p.speed >= 25.0 and cb_p.lifetime >= 1.8, "Fyrlykt-armbrøst: lang rekkevidde, rask bolt og 25 %% krit")
+	_clear(main)
+	_assert(main.respec_weapon_branch("skytevåpen") and main.buy_weapon_branch("skytevåpen", "beach_shotgun"), "Respec + kjøp gren: Strandhagle / Beach Shotgun")
+	main._on_player_attack(Vector3(0, 0.9, 1.0), Vector3(0, 0, 1))
+	_assert(main.projectiles_node.get_child_count() == 5, "Strandhagle: skyter spredning av 5 småsteiner (%d)" % main.projectiles_node.get_child_count())
+	_clear(main)
+
+	# --- 4) Bio Beast: Paddekamerat vs Froskesverm ---
+	main.set_weapon("bio_beast")
+	_assert(main.buy_weapon_branch("bio_beast", "toad_companion"), "Kjøp gren: Paddekamerat / Toad Companion")
+	var td_e = main.spawn_wave_enemy(main.pet.global_position + Vector3(2.0, 0.0, 0.0))
+	td_e.hp = 50.0; td_e.max_hp = 50.0
+	for i in range(6):
+		await physics_frame
+	_assert(main.pet.mode == "toad" and td_e.override_target == main.pet, "Paddekamerat: bakkefølgesvenn trekker aggro fra Støy-skygge")
+	_clear(main)
+	_assert(main.respec_weapon_branch("bio_beast") and main.buy_weapon_branch("bio_beast", "frog_swarm"), "Respec + kjøp gren: Froskesverm / Frog Swarm")
+	var sw_e = main.spawn_wave_enemy(main.pet.global_position + Vector3(0.0, 0.0, 2.2))
+	sw_e.hp = 50.0; sw_e.max_hp = 50.0; sw_e.move_speed = 0.0
+	main.pet.try_attack()
+	for i in range(25):
+		await physics_frame
+		main._check_combat_collisions()
+	_assert(main.pet.mode == "swarm" and main.pet._swarm_nodes.size() >= 3 and sw_e.slow_factor < 0.8, "Froskesverm: 3 frosker som bremser fiender (slow=%.2f)" % sw_e.slow_factor)
+	_clear(main)
+
+	# --- 5) Orbok: Tidevannstavle vs Fyrtavle ---
+	main.set_weapon("orbok")
+	_assert(main.buy_weapon_branch("orbok", "tide_tablet"), "Kjøp gren: Tidevannstavle / Tide Tablet")
+	var tt_e = main.spawn_wave_enemy(Vector3(4.0, 0.0, 4.0))
+	tt_e.hp = 50.0; tt_e.move_speed = 0.0
+	var dmg_t0: float = main.weapon_damage()
+	main.tick_tide_stacks(3.2)
+	var dmg_t2: float = main.weapon_damage()
+	_assert(main.tide_stacks >= 2 and dmg_t2 > dmg_t0 * 1.15, "Tidevannstavle: bygger lag i kamp (%d lag, skade %.2f → %.2f)" % [main.tide_stacks, dmg_t0, dmg_t2])
+	_clear(main)
+	_assert(main.respec_weapon_branch("orbok") and main.buy_weapon_branch("orbok", "beacon_tablet"), "Respec + kjøp gren: Fyrtavle / Beacon Tablet")
+	var bt_e = main.spawn_wave_enemy(Vector3(0.0, 0.0, 3.0))
+	bt_e.hp = 50.0; bt_e.move_speed = 0.0
+	player.global_position = Vector3(0.0, 0.0, 1.0)
+	main.activate_orbok(player.global_position, Vector3(0, 0, 1))
+	_assert(bt_e.is_stunned(), "Fyrtavle: blender og lammer nære Støy-skygger")
+	_clear(main)
+
+	# --- Solnedgangs-bosser i alle 4 soner + mekanikker + skalering ---
+	var boss_zones := [["havn", "noise_ring"], ["fjell", "boulders"], ["vik", "tide_pull"], ["kanal", "echo_attack"]]
+	for pair in boss_zones:
+		var zid: String = pair[0]
+		var mech: String = pair[1]
+		main.set_zone(zid, false)
+		_clear(main)
+		main.dialogue_box.hide_dialogue()
+		player.input_locked = false
+		prog.level = 1
+		main.current_wave_idx = 2
+		main.enemies_to_spawn = 0
+		main._check_combat_collisions()
+		var boss: SunsetBoss = main.active_boss
+		_assert(boss != null and boss.mechanic == mech and main.boss_bar.visible, "Boss i %s: %s spawner med synlig HP-bar" % [zid, mech])
+		var hp_l1 := boss.max_hp
+		if zid == "havn":
+			player.global_position = Vector3(0.0, 0.0, 2.0)
+			boss.global_position = Vector3(0.0, 0.0, -1.5)
+			boss.trigger_mechanic()
+			_assert(boss._active_rings.size() == 1 and boss.mechanic_triggers >= 1, "Havn boss (Tåkelur-skygge): utvidende støyring trigget")
+		elif zid == "fjell":
+			player.global_position = Vector3(0.0, 0.0, 2.0)
+			boss.trigger_mechanic()
+			_assert(boss._active_boulders.size() == 3 and boss.mechanic_triggers >= 1, "Fjell boss (Steinras-skygge): 3 telegraferte kampestein-sirkler")
+		elif zid == "vik":
+			player.global_position = Vector3(0.0, 0.0, 4.5)
+			boss.global_position = Vector3(0.0, 0.0, -1.0)
+			var dist_before := player.global_position.distance_to(boss.global_position)
+			boss.trigger_mechanic()
+			for i in range(15):
+				await physics_frame
+			var dist_after := player.global_position.distance_to(boss.global_position)
+			_assert(dist_after < dist_before - 0.3, "Vik boss (Tidevann-skygge): drar spilleren innover (%.2f → %.2f)" % [dist_before, dist_after])
+		elif zid == "kanal":
+			boss.trigger_mechanic("shotgun")
+			_assert(boss.last_echo_type == "shotgun" and boss._active_echoes.size() == 3, "Kanal boss (Ekko-skygge): kopierer spillerens siste angrep (shotgun → 3 ekko)")
+		var kg_pre := prog.kystglod
+		boss.take_hit(99999, Vector3.ZERO)
+		await process_frame
+		_assert(main.victory_reached and main.zones_cleared.has(zid) and prog.kystglod >= kg_pre + 80.0 and not main.boss_bar.visible, "Boss slått i %s → sone klarnet + Kystglød-belønning" % zid)
+		prog.level = 5
+		main.victory_reached = false
+		var b5: SunsetBoss = main.spawn_sunset_boss(Vector3(3.0, 0.0, -2.0))
+		_assert(b5.max_hp > hp_l1 * 1.8, "Boss HP skalerer med spillernivå i %s (lvl1=%.0f, lvl5=%.0f)" % [zid, hp_l1, b5.max_hp])
+		b5.queue_free()
+		main.active_boss = null
+		await process_frame
+
+	# --- Større idle-økonomi: 5 Dr.Zone-bod-trinn + Ekspedisjoner (inkl. offline) ---
+	main.set_zone("havn", false)
+	_clear(main)
+	prog.level = 1
+	prog.kystglod = 2000.0
+	prog.stall_tier = 0
+	main.world.set_vendor_stall_tier(0)
+	var rate_t0 := prog.idle_rate()
+	var props_t0: int = main.world.vendor_stall_props.get_child_count()
+	var stall_ok := true
+	for next_t in range(1, 5):
+		if not main.upgrade_stall() or prog.stall_tier != next_t or main.world.vendor_stall_tier != next_t:
+			stall_ok = false
+	var rate_t4 := prog.idle_rate()
+	var props_t4: int = main.world.vendor_stall_props.get_child_count()
+	_assert(stall_ok and rate_t4 > rate_t0 + 5.0 and props_t4 > props_t0, "Dr.Zone-bod: 5 nivåer (0→4) øker idle-rate (%.1f→%.1f/s) og 3D-bod (%d→%d deler)" % [rate_t0, rate_t4, props_t0, props_t4])
+	_assert(is_equal_approx(main.world.vendor_visual.global_position.y, 0.0), "Dr.Zone står fortsatt på fast grunn etter bod-oppgradering")
+
+	# Ekspedisjon: start → offline fullføring → hent belønning
+	_assert(main.start_expedition("short") and prog.has_expedition() and not prog.expedition_ready(), "Ekspedisjon startet (30s)")
+	prog.save_path = "user://seaside_save_proto_test.json"
+	_assert(prog.save(), "Lagring av grener, bod-nivå og ekspedisjon")
+	var p5 := IdleProgress.new()
+	root.add_child(p5)
+	p5.configure(cfg)
+	p5.save_path = prog.save_path
+	p5.load_save(Time.get_unix_time_from_system() + 45.0)
+	_assert(p5.stall_tier == 4 and p5.weapon_branch("orbok") == "beacon_tablet" and p5.expedition_ready(), "Lagring/lasting: bod-nivå 4, valgte grener og offline-ekspedisjon klar")
+	var kg_exp_before := p5.kystglod
+	var exp_rew := p5.claim_expedition()
+	_assert(is_equal_approx(exp_rew, 25.0) and is_equal_approx(p5.kystglod, kg_exp_before + 25.0) and not p5.has_expedition(), "Ekspedisjon hentet: +25 Kystglød og klar for ny tur")
+	p5.queue_free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://seaside_save_proto_test.json"))
+	prog.save_path = "user://seaside_save_test.json"
+
+	# UI-overlapp med ny utvidet butikk (grener + bod + ekspedisjon)
+	main.open_vendor()
+	main._refresh_hud()
+	await _check_ui(main, "utvidet-butikk")
+	main.close_vendor()
+
+	# Tospråklighet EN/NO + Dr.Zone-navneregel for alle nye elementer
+	var all_bilingual := true
+	for w in cfg.get("weapons", []):
+		for b in w.get("branches", []):
+			if not (b["name"].has("en") and b["name"].has("no") and b["desc"].has("en") and b["desc"].has("no")):
+				all_bilingual = false
+	for zk in cfg.get("bosses", {}):
+		var bd: Dictionary = cfg["bosses"][zk]
+		if not (bd["name"].has("en") and bd["name"].has("no") and bd["subtitle"].has("en") and bd["subtitle"].has("no")):
+			all_bilingual = false
+	for st in cfg.get("stall_tiers", []):
+		if not (st["name"].has("en") and st["name"].has("no")):
+			all_bilingual = false
+	for ex in cfg.get("expeditions", []):
+		if not (ex["name"].has("en") and ex["name"].has("no")):
+			all_bilingual = false
+	var raw_json := FileAccess.get_file_as_string("res://data/seaside_action.json")
+	_assert(all_bilingual and raw_json.find("Dr. Zone") == -1, "EN/NO oversettelser på alle 10 grener, 4 bosser, 5 bod-nivåer, 3 ekspedisjoner og rent «Dr.Zone»-navn")
+
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(prog.save_path))
 
 	print("=== RESULTAT: %d bestått, %d feilet ===" % [passes, failures.size()])

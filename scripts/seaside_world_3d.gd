@@ -444,64 +444,158 @@ func _prop_rock(p: Vector3, radius: float, col: Color) -> MeshInstance3D:
 	return mi
 
 
-# ---------- v2: Dr.Zone hovedselger-bod ----------
-func build_vendor_stall(pos: Vector3, title: String) -> DrZone3DVisual:
-	var root := Node3D.new()
-	root.name = "VendorStall"
-	root.position = pos
-	add_child(root)
+# ---------- v2: Dr.Zone hovedselger-bod (5 utbyggingstrinn) ----------
+var vendor_stall_root: Node3D
+var vendor_stall_props: Node3D
+var vendor_stall_tier: int = 0
+var _vendor_stall_title: String = "Dr.Zone — Hovedselger"
+
+
+func build_vendor_stall(pos: Vector3, title: String, tier: int = 0) -> DrZone3DVisual:
+	_vendor_stall_title = title
+	vendor_stall_root = Node3D.new()
+	vendor_stall_root.name = "VendorStall"
+	vendor_stall_root.position = pos
+	add_child(vendor_stall_root)
+
+	vendor_visual = DrZone3DVisual.new()
+	vendor_visual.name = "DrZoneVendor"
+	vendor_visual.rotation.y = 0.35
+	vendor_stall_root.add_child(vendor_visual)
+
+	set_vendor_stall_tier(tier)
+	return vendor_visual
+
+
+func set_vendor_stall_tier(tier: int) -> void:
+	vendor_stall_tier = clampi(tier, 0, 4)
+	if vendor_stall_root == null:
+		return
+	if vendor_stall_props != null and is_instance_valid(vendor_stall_props):
+		vendor_stall_props.free()
+	vendor_stall_props = Node3D.new()
+	vendor_stall_props.name = "StallTier_%d" % vendor_stall_tier
+	vendor_stall_root.add_child(vendor_stall_props)
+
 	var wood := _make_mat(Color("#6e4c2e"), 0.85)
+	var wood_dark := _make_mat(Color("#4c321d"), 0.88)
+	var gold_glow := _make_mat(Color("#ffd970"), 0.3, Color("#ffd970"), 1.6)
+	var cyan_glow := _make_mat(Color("#56e8f5"), 0.2, Color("#56e8f5"), 2.0)
+
+	# Tier 0: Kasse / Crate (enkel trekasse + 1 glødekrukke)
 	var counter := MeshInstance3D.new()
 	var cm := BoxMesh.new()
-	cm.size = Vector3(1.4, 0.8, 0.7)
+	cm.size = Vector3(1.1 + vendor_stall_tier * 0.28, 0.72 + minf(0.18, vendor_stall_tier * 0.05), 0.72)
 	counter.mesh = cm
 	counter.material_override = wood
-	counter.position = Vector3(1.25, 0.4, -0.2)
+	counter.position = Vector3(1.25 + vendor_stall_tier * 0.1, cm.size.y * 0.5, -0.25)
 	counter.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	root.add_child(counter)
-	for c in [Vector3(1.0, 0.92, -0.2), Vector3(1.5, 0.92, -0.1)]:
+	vendor_stall_props.add_child(counter)
+
+	var jar_count := 1 + vendor_stall_tier
+	for j in range(jar_count):
 		var jar := MeshInstance3D.new()
 		var jm := SphereMesh.new()
 		jm.radius = 0.12
 		jm.height = 0.24
 		jar.mesh = jm
-		jar.material_override = _make_mat(Color("#ffd970"), 0.3, Color("#ffd970"), 1.6)
-		jar.position = c
-		root.add_child(jar)
-	for px in [-0.7, 2.0]:
-		var post := MeshInstance3D.new()
-		var pm := BoxMesh.new()
-		pm.size = Vector3(0.14, 2.4, 0.14)
-		post.mesh = pm
-		post.material_override = wood
-		post.position = Vector3(px, 1.2, -1.0)
-		root.add_child(post)
-	for i in range(5):
-		var stripe := MeshInstance3D.new()
-		var sm := BoxMesh.new()
-		sm.size = Vector3(0.56, 0.08, 1.0)
-		stripe.mesh = sm
-		stripe.material_override = _make_mat(Color("#f4eee2") if i % 2 == 0 else Color("#2f8f86"), 0.8)
-		stripe.position = Vector3(-0.85 + 0.56 * i + 0.28, 2.45, -1.2)
-		stripe.rotation_degrees.x = 18.0
-		root.add_child(stripe)
+		jar.material_override = cyan_glow if (j % 2 == 1 and vendor_stall_tier >= 3) else gold_glow
+		jar.position = Vector3(0.95 + j * 0.34, cm.size.y + 0.12, -0.22 + (0.1 if j % 2 == 0 else -0.08))
+		vendor_stall_props.add_child(jar)
+
+	# Tier 1+: Stolper, stripete markise og varm bod-lampe
+	if vendor_stall_tier >= 1:
+		var post_right := 2.0 + (vendor_stall_tier - 1) * 0.3
+		for px in [-0.7, post_right]:
+			var post := MeshInstance3D.new()
+			var pm := BoxMesh.new()
+			pm.size = Vector3(0.15, 2.45 + vendor_stall_tier * 0.1, 0.15)
+			post.mesh = pm
+			post.material_override = wood_dark if vendor_stall_tier >= 3 else wood
+			post.position = Vector3(px, pm.size.y * 0.5, -1.05)
+			vendor_stall_props.add_child(post)
+		var stripes := 4 + vendor_stall_tier
+		var stripe_w := (post_right + 1.0) / float(stripes)
+		for i in range(stripes):
+			var stripe := MeshInstance3D.new()
+			var sm := BoxMesh.new()
+			sm.size = Vector3(stripe_w, 0.08, 1.05 + vendor_stall_tier * 0.08)
+			stripe.mesh = sm
+			var col := Color("#f4eee2") if i % 2 == 0 else (Color("#2f8f86") if vendor_stall_tier < 3 else Color("#1f6ea8"))
+			stripe.material_override = _make_mat(col, 0.78)
+			stripe.position = Vector3(-0.85 + stripe_w * i + stripe_w * 0.5, 2.48 + vendor_stall_tier * 0.08, -1.18)
+			stripe.rotation_degrees.x = 18.0
+			vendor_stall_props.add_child(stripe)
+
+	# Tier 2+: Kiosk-hylle bak + lyslenke
+	if vendor_stall_tier >= 2:
+		var shelf := MeshInstance3D.new()
+		var shm := BoxMesh.new()
+		shm.size = Vector3(2.2 + vendor_stall_tier * 0.25, 1.35, 0.3)
+		shelf.mesh = shm
+		shelf.material_override = wood_dark
+		shelf.position = Vector3(0.75 + vendor_stall_tier * 0.12, 0.68, -1.18)
+		vendor_stall_props.add_child(shelf)
+		for l in range(4):
+			var bulb := MeshInstance3D.new()
+			var bm := SphereMesh.new()
+			bm.radius = 0.08
+			bulb.mesh = bm
+			bulb.material_override = gold_glow
+			bulb.position = Vector3(-0.4 + l * 0.85, 2.38, -0.78)
+			vendor_stall_props.add_child(bulb)
+
+	# Tier 3+: Kystbutikk — utstillingskasser/tønner og ekstra cyan-lykt
+	if vendor_stall_tier >= 3:
+		for bx in [-1.15, 2.75]:
+			var barrel := MeshInstance3D.new()
+			var brm := CylinderMesh.new()
+			brm.top_radius = 0.28
+			brm.bottom_radius = 0.32
+			brm.height = 0.72
+			barrel.mesh = brm
+			barrel.material_override = wood
+			barrel.position = Vector3(bx, 0.36, -0.35)
+			vendor_stall_props.add_child(barrel)
+
+	# Tier 4: Fyrbutikk — mini-fyrtårn ved siden av butikken med sterkt varmt fyrlys
+	if vendor_stall_tier >= 4:
+		var tower := MeshInstance3D.new()
+		var twm := CylinderMesh.new()
+		twm.top_radius = 0.34
+		twm.bottom_radius = 0.52
+		twm.height = 3.6
+		tower.mesh = twm
+		tower.material_override = _make_mat(Color("#f4eee2"), 0.65)
+		tower.position = Vector3(-1.35, 1.8, -1.15)
+		vendor_stall_props.add_child(tower)
+		var beacon := MeshInstance3D.new()
+		var bcm := SphereMesh.new()
+		bcm.radius = 0.38
+		beacon.mesh = bcm
+		beacon.material_override = _make_mat(Color("#fff299"), 0.1, Color("#ffd970"), 3.4)
+		beacon.position = Vector3(-1.35, 3.82, -1.15)
+		vendor_stall_props.add_child(beacon)
+		var beacon_light := OmniLight3D.new()
+		beacon_light.light_color = Color("#ffe082")
+		beacon_light.light_energy = 3.2
+		beacon_light.omni_range = 10.0
+		beacon_light.position = Vector3(-1.35, 3.85, -1.15)
+		vendor_stall_props.add_child(beacon_light)
+
 	var stall_sign := Label3D.new()
-	stall_sign.text = title
+	stall_sign.text = _vendor_stall_title
 	stall_sign.font_size = 44
 	stall_sign.modulate = Color("#ffd970")
 	stall_sign.outline_size = 8
 	stall_sign.outline_modulate = Color("#1c1410")
-	stall_sign.position = Vector3(0.65, 2.85, -1.2)
+	stall_sign.position = Vector3(0.75, 2.25 if vendor_stall_tier == 0 else (2.9 + vendor_stall_tier * 0.1), -1.18)
 	stall_sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	root.add_child(stall_sign)
+	vendor_stall_props.add_child(stall_sign)
+
 	var lamp := OmniLight3D.new()
 	lamp.light_color = Color("#ffd06b")
-	lamp.light_energy = 1.4
-	lamp.omni_range = 5.0
-	lamp.position = Vector3(0.6, 2.0, 0.2)
-	root.add_child(lamp)
-	vendor_visual = DrZone3DVisual.new()
-	vendor_visual.name = "DrZoneVendor"
-	vendor_visual.rotation.y = 0.35
-	root.add_child(vendor_visual)
-	return vendor_visual
+	lamp.light_energy = 1.0 + vendor_stall_tier * 0.45
+	lamp.omni_range = 4.5 + vendor_stall_tier * 1.1
+	lamp.position = Vector3(0.7, 2.0, 0.2)
+	vendor_stall_props.add_child(lamp)

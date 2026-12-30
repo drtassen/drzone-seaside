@@ -53,7 +53,10 @@
   "callouts": {
     "intro": {
       "speaker": "Dr.Zone",
-      "text": "Velkommen til Seaside, utforsker! Støy-skygger stiger fra brenningene. Besøk boden min (E / Butikk) for våpen og oppgraderinger — og se sola gå fra soloppgang til solnedgang mens du klarner sonen."
+      "text": {
+        "no": "Velkommen til Seaside! Skyt Støy-skyggene for Kystglød, besøk boden min [E] for våpen og grener, og slå solnedgangs-bossen.",
+        "en": "Welcome to Seaside! Hit Støy-skygger for Kystglød, visit my stall [E] for weapons and branches, and defeat the sunset boss."
+      }
     },
     "wave_2": {
       "speaker": "Dr.Zone",
@@ -70,6 +73,13 @@
     "defeat": {
       "speaker": "Dr.Zone",
       "text": "Pust rolig, utforsker. Bølgene roer seg — trykk [R] for å prøve på nytt."
+    },
+    "boss_spawn": {
+      "speaker": "Dr.Zone",
+      "text": {
+        "no": "Sola treffer horisonten — solnedgangs-bossen har kommet! Hold roen og bruk dash og våpengrenene dine.",
+        "en": "The sun touches the horizon — the sunset boss has arrived! Stay calm and use your dash and weapon branches."
+      }
     }
   },
   "leveling": {
@@ -184,9 +194,45 @@
       },
       "style": "fireball",
       "impact_mult": 0.5,
-      "burn_duration": 5.0,
+      "burn_duration": 5,
       "burn_tick": 0.5,
-      "burn_damage_per_tick": 0.4
+      "burn_damage_per_tick": 0.4,
+      "branches": [
+        {
+          "id": "fire_rain",
+          "name": {
+            "no": "Ildregn",
+            "en": "Fire Rain"
+          },
+          "desc": {
+            "no": "Områdebrenning ved treffpunktet — tenner på alle fiender i nærheten.",
+            "en": "Area burn at impact — ignites all nearby enemies."
+          },
+          "price": 40,
+          "splash_radius": 3.4,
+          "burn_duration": 5,
+          "burn_tick": 0.5,
+          "burn_damage_per_tick": 0.5,
+          "color": "#ff6a1a"
+        },
+        {
+          "id": "spreading_fire",
+          "name": {
+            "no": "Spredebrann",
+            "en": "Spreading Fire"
+          },
+          "desc": {
+            "no": "Brennskaden hopper videre til en fiende i nærheten når den tikker eller slutter.",
+            "en": "Burn jumps to a nearby enemy when it ticks or expires."
+          },
+          "price": 40,
+          "burn_spread_radius": 4.2,
+          "burn_duration": 5,
+          "burn_tick": 0.5,
+          "burn_damage_per_tick": 0.45,
+          "color": "#ff9b2e"
+        }
+      ]
     },
     {
       "id": "skytevåpen",
@@ -214,7 +260,47 @@
       },
       "style": "pebble",
       "crit_chance": 0.05,
-      "crit_multiplier": 2.0
+      "crit_multiplier": 2,
+      "branches": [
+        {
+          "id": "lighthouse_crossbow",
+          "name": {
+            "no": "Fyrlykt-armbrøst",
+            "en": "Lighthouse Crossbow"
+          },
+          "desc": {
+            "no": "Lang rekkevidde, rask bolt og +25 % kritisk treff (2,5× skade).",
+            "en": "Long range, fast bolt, and +25% critical strike (2.5× damage)."
+          },
+          "price": 40,
+          "damage": 2,
+          "speed": 26,
+          "range": 1.75,
+          "crit_chance": 0.25,
+          "crit_multiplier": 2.5,
+          "color": "#ffe074"
+        },
+        {
+          "id": "beach_shotgun",
+          "name": {
+            "no": "Strandhagle",
+            "en": "Beach Shotgun"
+          },
+          "desc": {
+            "no": "Skyter en spredning av 5 småsteiner på kort hold.",
+            "en": "Fires a 5-pebble spread at short range."
+          },
+          "price": 40,
+          "damage": 1,
+          "speed": 19,
+          "range": 0.65,
+          "pellet_count": 5,
+          "spread_degrees": 36,
+          "crit_chance": 0.08,
+          "crit_multiplier": 2,
+          "color": "#c2e8ff"
+        }
+      ]
     },
     {
       "id": "fektevåpen",
@@ -239,7 +325,45 @@
         "en": "Stick"
       },
       "wear_per_hit": 0.01,
-      "wear_floor": 0.2
+      "wear_floor": 0.2,
+      "branches": [
+        {
+          "id": "driftwood_sword",
+          "name": {
+            "no": "Drivvedsverd",
+            "en": "Driftwood Sword"
+          },
+          "desc": {
+            "no": "Ingen slitasje og +2 skade — holder seg skarpt i hver kamp.",
+            "en": "No wear and +2 damage — stays sharp in every fight."
+          },
+          "price": 40,
+          "damage": 5,
+          "wear_per_hit": 0,
+          "radius": 2.8,
+          "arc_degrees": 160,
+          "knockback": 10,
+          "color": "#ffe49e"
+        },
+        {
+          "id": "long_staff",
+          "name": {
+            "no": "Lang stav",
+            "en": "Long Staff"
+          },
+          "desc": {
+            "no": "Bredt slag (240°, lengre rekkevidde) som dytter Støy-skygger langt bort.",
+            "en": "Wide sweep (240°, longer reach) with heavy knockback."
+          },
+          "price": 40,
+          "damage": 3.5,
+          "wear_per_hit": 0,
+          "radius": 3.7,
+          "arc_degrees": 240,
+          "knockback": 18,
+          "color": "#d4b078"
+        }
+      ]
     },
     {
       "id": "bio_beast",
@@ -266,7 +390,44 @@
       "weapon_name": {
         "no": "Frosk",
         "en": "Frog"
-      }
+      },
+      "branches": [
+        {
+          "id": "toad_companion",
+          "name": {
+            "no": "Paddekamerat",
+            "en": "Toad Companion"
+          },
+          "desc": {
+            "no": "Stor bakkefølgesvenn som slåss ved siden av deg og trekker aggro.",
+            "en": "Bigger ground companion that fights beside you and draws aggro."
+          },
+          "price": 40,
+          "pet_mode": "toad",
+          "aggro_radius": 6.5,
+          "pet_fire_interval": 0.5,
+          "pet_damage_mult": 1.5,
+          "color": "#4fd67a"
+        },
+        {
+          "id": "frog_swarm",
+          "name": {
+            "no": "Froskesverm",
+            "en": "Frog Swarm"
+          },
+          "desc": {
+            "no": "Flere små frosker som angriper sammen og bremser fiender.",
+            "en": "Several small frogs that strike together and slow enemies."
+          },
+          "price": 40,
+          "pet_mode": "swarm",
+          "swarm_count": 3,
+          "slow_factor": 0.45,
+          "slow_duration": 2,
+          "pet_fire_interval": 0.65,
+          "color": "#98ff7a"
+        }
+      ]
     },
     {
       "id": "orbok",
@@ -303,7 +464,40 @@
         "en": "Tome"
       },
       "base_stats_multiplier": 1.02,
-      "move_speed_multiplier": 0.95
+      "move_speed_multiplier": 0.95,
+      "branches": [
+        {
+          "id": "tide_tablet",
+          "name": {
+            "no": "Tidevannstavle",
+            "en": "Tide Tablet"
+          },
+          "desc": {
+            "no": "Buff som bygger seg opp i kamp (opptil 5 lag, +12 % skade per lag).",
+            "en": "Combat buff that stacks over time (up to 5 stacks, +12% damage each)."
+          },
+          "price": 40,
+          "tide_max_stacks": 5,
+          "tide_stack_interval": 1.5,
+          "tide_damage_per_stack": 0.12,
+          "color": "#5ce2ff"
+        },
+        {
+          "id": "beacon_tablet",
+          "name": {
+            "no": "Fyrtavle",
+            "en": "Beacon Tablet"
+          },
+          "desc": {
+            "no": "Tilkaller et fyrlys som blender og lammer nære Støy-skygger kort.",
+            "en": "Summons a beacon light that briefly blinds and stuns nearby Støy-skygger."
+          },
+          "price": 40,
+          "stun_radius": 6.5,
+          "stun_duration": 2.2,
+          "color": "#fff099"
+        }
+      ]
     }
   ],
   "zones": [
@@ -447,7 +641,7 @@
     "title": "Dr.Zone — Hovedselger",
     "position": [
       -9.6,
-      0.0,
+      0,
       0.6
     ],
     "interact_radius": 2.6,
@@ -458,14 +652,16 @@
   },
   "economy": {
     "pinne_repair_cost": 5,
-    "default_language": "en"
+    "default_language": "en",
+    "branch_respec_cost": 15,
+    "debug_grant_amount": 200
   },
   "frosk_grades": [
     {
       "grad": 1,
       "dash_cooldown_multiplier": 0.7,
       "price": 0,
-      "companion_bonus": 0.0
+      "companion_bonus": 0
     },
     {
       "grad": 2,
@@ -656,6 +852,228 @@
     "sunset": {
       "no": "Solnedgang",
       "en": "Sunset"
+    },
+    "branches": {
+      "no": "Våpengren (utvikling)",
+      "en": "Weapon Branch (evolution)"
+    },
+    "branch_hint": {
+      "no": "Velg et kjøpt startvåpen for å låse opp 2 grener.",
+      "en": "Select an owned starter weapon to unlock 2 branches."
+    },
+    "evolved": {
+      "no": "Aktiv gren",
+      "en": "Active"
+    },
+    "respec": {
+      "no": "Bytt gren",
+      "en": "Respec"
+    },
+    "stall": {
+      "no": "Dr.Zone-bod",
+      "en": "Dr.Zone Stall"
+    },
+    "stall_upgrade": {
+      "no": "Oppgrader bod",
+      "en": "Upgrade stall"
+    },
+    "expedition": {
+      "no": "Ekspedisjon (Frosk)",
+      "en": "Expedition (Frog)"
+    },
+    "expedition_send": {
+      "no": "Send ut",
+      "en": "Send"
+    },
+    "expedition_running": {
+      "no": "På tur",
+      "en": "Traveling"
+    },
+    "expedition_ready": {
+      "no": "Klar til henting!",
+      "en": "Ready to claim!"
+    },
+    "expedition_claim": {
+      "no": "Hent funn",
+      "en": "Claim loot"
+    },
+    "boss_wave": {
+      "no": "Solnedgangs-boss",
+      "en": "Sunset Boss"
+    },
+    "tide_stacks": {
+      "no": "Tidevann",
+      "en": "Tide"
+    },
+    "stunned": {
+      "no": "Blendet",
+      "en": "Stunned"
     }
-  }
+  },
+  "bosses": {
+    "havn": {
+      "id": "foghorn_shade",
+      "zone_id": "havn",
+      "name": {
+        "no": "Tåkelur-skygge",
+        "en": "Foghorn Shade"
+      },
+      "subtitle": {
+        "no": "Solnedgangs-boss · Utvidende støyring (dash igjennom)",
+        "en": "Sunset Boss · Expanding noise ring (dash through)"
+      },
+      "mechanic": "noise_ring",
+      "base_hp": 26,
+      "speed": 2.4,
+      "ability_cooldown": 3.4,
+      "ring_max_radius": 7.5,
+      "ring_speed": 6.2,
+      "reward_kystglod": 80,
+      "reward_xp": 60,
+      "core_color": "#1a3b5c",
+      "accent_color": "#56e8f5"
+    },
+    "fjell": {
+      "id": "rockslide_shade",
+      "zone_id": "fjell",
+      "name": {
+        "no": "Steinras-skygge",
+        "en": "Rockslide Shade"
+      },
+      "subtitle": {
+        "no": "Solnedgangs-boss · Kaster kampestein i merket sone",
+        "en": "Sunset Boss · Throws boulders at telegraphed circles"
+      },
+      "mechanic": "boulders",
+      "base_hp": 30,
+      "speed": 2.1,
+      "ability_cooldown": 3.2,
+      "boulder_count": 3,
+      "boulder_radius": 1.5,
+      "telegraph_time": 1,
+      "reward_kystglod": 95,
+      "reward_xp": 70,
+      "core_color": "#4a3324",
+      "accent_color": "#ff9a3c"
+    },
+    "vik": {
+      "id": "tide_shade",
+      "zone_id": "vik",
+      "name": {
+        "no": "Tidevann-skygge",
+        "en": "Tide Shade"
+      },
+      "subtitle": {
+        "no": "Solnedgangs-boss · Drar spilleren innover med tidevann",
+        "en": "Sunset Boss · Pulls the player inward with the tide"
+      },
+      "mechanic": "tide_pull",
+      "base_hp": 32,
+      "speed": 2.3,
+      "ability_cooldown": 3.6,
+      "pull_duration": 1.4,
+      "pull_strength": 6.5,
+      "pull_radius": 10.5,
+      "reward_kystglod": 110,
+      "reward_xp": 80,
+      "core_color": "#12424a",
+      "accent_color": "#4ce8c8"
+    },
+    "kanal": {
+      "id": "echo_shade",
+      "zone_id": "kanal",
+      "name": {
+        "no": "Ekko-skygge",
+        "en": "Echo Shade"
+      },
+      "subtitle": {
+        "no": "Solnedgangs-boss · Kopierer ditt siste angrep",
+        "en": "Sunset Boss · Fires back a copy of your last attack"
+      },
+      "mechanic": "echo_attack",
+      "base_hp": 34,
+      "speed": 2.6,
+      "ability_cooldown": 2.8,
+      "reward_kystglod": 125,
+      "reward_xp": 90,
+      "core_color": "#381c54",
+      "accent_color": "#e86bff"
+    }
+  },
+  "stall_tiers": [
+    {
+      "id": "crate",
+      "name": {
+        "no": "Kasse",
+        "en": "Crate"
+      },
+      "price": 0,
+      "idle_bonus": 0
+    },
+    {
+      "id": "stall",
+      "name": {
+        "no": "Bod",
+        "en": "Stall"
+      },
+      "price": 30,
+      "idle_bonus": 0.6
+    },
+    {
+      "id": "kiosk",
+      "name": {
+        "no": "Kiosk",
+        "en": "Kiosk"
+      },
+      "price": 75,
+      "idle_bonus": 1.5
+    },
+    {
+      "id": "coast_shop",
+      "name": {
+        "no": "Kystbutikk",
+        "en": "Coast Shop"
+      },
+      "price": 150,
+      "idle_bonus": 3
+    },
+    {
+      "id": "lighthouse_shop",
+      "name": {
+        "no": "Fyrbutikk",
+        "en": "Lighthouse Shop"
+      },
+      "price": 300,
+      "idle_bonus": 5.5
+    }
+  ],
+  "expeditions": [
+    {
+      "id": "short",
+      "name": {
+        "no": "Fjæretur (30s)",
+        "en": "Tidepool (30s)"
+      },
+      "duration_sec": 30,
+      "reward_kystglod": 25
+    },
+    {
+      "id": "medium",
+      "name": {
+        "no": "Havnerunde (2m)",
+        "en": "Harbor Run (2m)"
+      },
+      "duration_sec": 120,
+      "reward_kystglod": 85
+    },
+    {
+      "id": "long",
+      "name": {
+        "no": "Fyrferd (10m)",
+        "en": "Lighthouse (10m)"
+      },
+      "duration_sec": 600,
+      "reward_kystglod": 320
+    }
+  ]
 }

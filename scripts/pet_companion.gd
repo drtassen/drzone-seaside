@@ -1,6 +1,7 @@
 class_name PetCompanion
 extends Node3D
-## Kyst-følgesvenn (Bio Beast): sirkler rundt spilleren og skyter gnister mot nærmeste Støy-skygge.
+## Bio Beast-følgesvenn: standard Frosk-følgesvenn, Paddekamerat (stor bakkefølgesvenn med aggro),
+## eller Froskesverm (flere små frosker som bremser fiender).
 
 signal spark_fired(origin: Vector3, direction: Vector3)
 
@@ -8,76 +9,165 @@ var follow_target: Node3D
 var enemies_root: Node3D
 var fire_interval: float = 0.6
 var fire_range: float = 8.0
-var orbit_radius: float = 1.35
+var mode: String = "default" # "default", "toad", "swarm"
+var aggro_radius: float = 6.5
+var swarm_count: int = 3
+var slow_factor: float = 0.45
+var slow_duration: float = 2.0
+var aggro_count: int = 0
 var shots_fired: int = 0
-var _angle: float = 0.0
-var _fire_timer: float = 0.3
+var _cd: float = 0.2
+var _t: float = 0.0
+var _visual_root: Node3D
+var _swarm_nodes: Array = []
 
 
 func _ready() -> void:
-	var body_mat := StandardMaterial3D.new()
-	body_mat.albedo_color = Color("#7ef29d")
-	body_mat.emission_enabled = true
-	body_mat.emission = Color("#3fcf86")
-	body_mat.emission_energy_multiplier = 1.4
-	var body := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.26
-	sm.height = 0.42
-	body.mesh = sm
-	body.material_override = body_mat
-	add_child(body)
-	for side in [-1.0, 1.0]:
-		var fin := MeshInstance3D.new()
-		var fm := BoxMesh.new()
-		fm.size = Vector3(0.28, 0.04, 0.14)
-		fin.mesh = fm
-		fin.material_override = body_mat
-		fin.position = Vector3(side * 0.3, 0.0, 0.0)
-		fin.rotation.z = side * 0.4
-		add_child(fin)
-	var eye_mat := StandardMaterial3D.new()
-	eye_mat.albedo_color = Color("#10202a")
-	for ex in [-0.09, 0.09]:
-		var eye := MeshInstance3D.new()
-		var em := SphereMesh.new()
-		em.radius = 0.05
-		em.height = 0.1
-		eye.mesh = em
-		eye.material_override = eye_mat
-		eye.position = Vector3(ex, 0.06, 0.22)
-		add_child(eye)
-	var light := OmniLight3D.new()
-	light.light_color = Color("#7ef29d")
-	light.light_energy = 1.0
-	light.omni_range = 3.0
-	add_child(light)
+	_rebuild_visual()
 
 
-func _nearest_enemy() -> Node3D:
+func set_mode(new_mode: String, cfg: Dictionary = {}) -> void:
+	mode = new_mode
+	aggro_radius = float(cfg.get("aggro_radius", 6.5))
+	swarm_count = int(cfg.get("swarm_count", 3))
+	slow_factor = float(cfg.get("slow_factor", 0.45))
+	slow_duration = float(cfg.get("slow_duration", 2.0))
+	fire_interval = float(cfg.get("pet_fire_interval", 0.6))
+	_clear_aggro()
+	if is_inside_tree():
+		_rebuild_visual()
+
+
+func _make_mat(col: Color, emit: float = 0.4) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.emission_enabled = emit > 0.0
+	m.emission = col
+	m.emission_energy_multiplier = emit
+	return m
+
+
+func _rebuild_visual() -> void:
+	if _visual_root != null and is_instance_valid(_visual_root):
+		_visual_root.queue_free()
+	_swarm_nodes.clear()
+	_visual_root = Node3D.new()
+	_visual_root.name = "PetVisual"
+	add_child(_visual_root)
+
+	if mode == "toad":
+		# Stor grønn-oliven Paddekamerat som står fast på bakken
+		var body := MeshInstance3D.new()
+		var bm := SphereMesh.new()
+		bm.radius = 0.56
+		bm.height = 0.72
+		body.mesh = bm
+		body.material_override = _make_mat(Color("#47a860"), 0.5)
+		body.position = Vector3(0.0, 0.36, 0.0)
+		_visual_root.add_child(body)
+		var throat := MeshInstance3D.new()
+		var tm := SphereMesh.new()
+		tm.radius = 0.28
+		throat.mesh = tm
+		throat.material_override = _make_mat(Color("#d9f285"), 1.0)
+		throat.position = Vector3(0.0, 0.26, 0.36)
+		_visual_root.add_child(throat)
+		for sx in [-0.22, 0.22]:
+			var eye := MeshInstance3D.new()
+			var em := SphereMesh.new()
+			em.radius = 0.11
+			eye.mesh = em
+			eye.material_override = _make_mat(Color("#fff288"), 1.8)
+			eye.position = Vector3(sx, 0.66, 0.28)
+			_visual_root.add_child(eye)
+	elif mode == "swarm":
+		# Flere små hoppende frosker
+		for i in range(maxi(2, swarm_count)):
+			var f := MeshInstance3D.new()
+			var fm := SphereMesh.new()
+			fm.radius = 0.18
+			fm.height = 0.24
+			f.mesh = fm
+			f.material_override = _make_mat(Color("#8ef772"), 1.2)
+			_visual_root.add_child(f)
+			_swarm_nodes.append(f)
+	else:
+		# Standard Kyst-følgesvenn
+		var body := MeshInstance3D.new()
+		var bm := SphereMesh.new()
+		bm.radius = 0.28
+		body.mesh = bm
+		body.material_override = _make_mat(Color("#7ef29d"), 1.2)
+		body.position = Vector3(0.0, 0.45, 0.0)
+		_visual_root.add_child(body)
+		for sx in [-0.1, 0.1]:
+			var eye := MeshInstance3D.new()
+			var em := SphereMesh.new()
+			em.radius = 0.05
+			eye.mesh = em
+			eye.material_override = _make_mat(Color("#122620"), 0.0)
+			eye.position = Vector3(sx, 0.52, 0.22)
+			_visual_root.add_child(eye)
+
+
+func _clear_aggro() -> void:
+	aggro_count = 0
+	if enemies_root == null:
+		return
+	for c in enemies_root.get_children():
+		if c is NoiseWisp and c.override_target == self:
+			c.override_target = null
+
+
+func _exit_tree() -> void:
+	_clear_aggro()
+
+
+func _physics_process(delta: float) -> void:
+	_t += delta
+	if follow_target != null:
+		var offset := Vector3(cos(_t * 1.4) * 1.6, 0.0, sin(_t * 1.4) * 1.6)
+		if mode == "toad":
+			# Paddekamerat stiller seg mellom spilleren og nærmeste fiende, på fast grunn
+			offset = Vector3(1.8, 0.0, -1.2)
+		var goal := follow_target.global_position + offset
+		global_position = global_position.lerp(Vector3(goal.x, 0.25 if goal.z < -1.2 else 0.0, goal.z), minf(1.0, delta * 5.0))
+	if mode == "swarm":
+		for i in range(_swarm_nodes.size()):
+			var a := _t * 3.4 + (TAU * float(i)) / float(_swarm_nodes.size())
+			_swarm_nodes[i].position = Vector3(cos(a) * 0.75, 0.18 + absf(sin(_t * 6.0 + i)) * 0.22, sin(a) * 0.75)
+
+	if mode == "toad" and enemies_root != null:
+		aggro_count = 0
+		for c in enemies_root.get_children():
+			if c is NoiseWisp and not c.is_queued_for_deletion():
+				var d := Vector2(c.global_position.x - global_position.x, c.global_position.z - global_position.z).length()
+				if d <= aggro_radius:
+					c.override_target = self
+					aggro_count += 1
+				elif c.override_target == self:
+					c.override_target = null
+
+	_cd -= delta
+	if _cd <= 0.0:
+		try_attack()
+
+
+func try_attack() -> bool:
+	if enemies_root == null:
+		return false
 	var best: Node3D = null
 	var best_d := fire_range
-	if enemies_root == null:
-		return null
-	for e in enemies_root.get_children():
-		if e is NoiseWisp:
-			var d := global_position.distance_to(e.global_position)
+	for c in enemies_root.get_children():
+		if c is NoiseWisp and not c.is_queued_for_deletion():
+			var d := Vector2(c.global_position.x - global_position.x, c.global_position.z - global_position.z).length()
 			if d < best_d:
 				best_d = d
-				best = e
-	return best
-
-
-func _process(delta: float) -> void:
-	if follow_target == null:
-		return
-	_angle += delta * 2.4
-	global_position = follow_target.global_position + Vector3(cos(_angle) * orbit_radius, 1.25 + sin(_angle * 2.0) * 0.12, sin(_angle) * orbit_radius)
-	_fire_timer -= delta
-	if _fire_timer <= 0.0:
-		_fire_timer = fire_interval
-		var target := _nearest_enemy()
-		if target != null:
-			var dir := Vector3(target.global_position.x - global_position.x, 0.0, target.global_position.z - global_position.z).normalized()
-			shots_fired += 1
-			emit_signal("spark_fired", Vector3(global_position.x, 0.9, global_position.z), dir)
+				best = c
+	if best == null:
+		return false
+	_cd = fire_interval
+	var dir := Vector3(best.global_position.x - global_position.x, 0.0, best.global_position.z - global_position.z).normalized()
+	shots_fired += 1
+	emit_signal("spark_fired", global_position + Vector3(0.0, 0.65, 0.0), dir)
+	return true

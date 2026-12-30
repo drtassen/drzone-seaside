@@ -15,7 +15,7 @@ const EYE_CYAN := Color("#3ce8f5")
 const DAISY_WHITE := Color("#ffffff")
 const DAISY_CENTER := Color("#f4c430")
 const DAISY_STEM := Color("#4c8f3b")
-const SHOE_CREAM := Color("#e5d7be")
+const SHOE_CREAM := Color("#f5f5f5") # White sneakers (R-29)
 const HAND_CREAM := Color("#eadbc2")
 const LEG_DARK := Color("#231c18")
 
